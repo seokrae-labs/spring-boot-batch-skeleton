@@ -3,7 +3,7 @@ set -euo pipefail
 
 base_ref=${1:?usage: flag-guarded-changes.sh <base-ref>}
 
-guarded='^(scripts/|\.claude/|\.github/workflows/|AGENTS\.md$|CLAUDE\.md$|build\.gradle$|settings\.gradle$|\.gitattributes$|src/test/java/(.*/)?(ArchitectureTest|StepTransactionRules|StepTransactionRulesTest)\.java$)'
+guarded='^(scripts/|\.claude/|\.github/workflows/|AGENTS\.md$|CLAUDE\.md$|build\.gradle$|settings\.gradle$|\.gitattributes$|src/test/java/(.*/)?(ArchitectureTest|BatchApplicationTest|StepTransactionRules|StepTransactionRulesTest)\.java$|src/test/java/(.*/)?job/)'
 
 merge_base=$(git merge-base "$base_ref" HEAD)
 changed=$(git -c core.quotePath=false diff --name-only --no-renames "$merge_base" HEAD | grep -E "$guarded" || true)

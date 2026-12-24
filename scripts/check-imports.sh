@@ -27,6 +27,10 @@ find "$source_dir" -name '*.java' -exec awk -v base="$base" '
       split(substr(name, length(base) + 2), part, ".")
       domain = part[1]
       layer = part[2]
+      if (domain != "shared" && layer != "domain" && layer != "job" && layer != "infrastructure") {
+        target = name
+        report("a domain class must be in the domain, job, or infrastructure package")
+      }
     }
   }
   $1 == "import" {

@@ -13,6 +13,8 @@
 | `<도메인>.infrastructure` | `domain` 인터페이스의 구현, SQL, 파일 형식 | `job` |
 | `shared`, `BatchApplication` | 특정 도메인과 무관한 코드 | 모든 도메인 |
 
+- 도메인의 클래스는 `domain`, `job`, `infrastructure`나 그 하위 패키지에 둡니다. 도메인 바로 아래나 다른 하위 패키지에 두지 않습니다.
+- 도메인 여러 개를 상위 패키지로 묶지 않습니다. `<묶음>.<도메인>.domain`은 검사가 실패합니다.
 - 도메인끼리는 참조하지 않습니다. 모든 도메인은 `shared`를 참조할 수 있어요.
 - `job`은 `infrastructure`의 구현을 `domain` 인터페이스나 Spring 타입으로 주입받습니다.
 - 검사를 피하려고 import 대신 전체 이름을 쓰지 않습니다.
@@ -35,7 +37,7 @@
 - 지우기 전에 입력을 먼저 검증합니다. 입력이 없으면 실패하고 기존 결과를 남깁니다.
 - 리더는 `saveState(false)`를 지정합니다.
 - 모든 Step에 `allowStartIfComplete(true)`를 지정합니다. 빠뜨리면 재시작이 완료한 Step을 건너뜁니다.
-- 새 잡에는 재시작 테스트를 둡니다. `SettlementJobTest`가 예시입니다.
+- 새 잡에는 재시작 테스트를 `<도메인>.job`에 둡니다. `SettlementJobTest`가 예시입니다.
 
 ## 실패했을 때 하면 안 되는 일
 
@@ -59,8 +61,8 @@
 - 셸 명령으로 고친 파일에는 수정 시 검사가 실행되지 않습니다. 끝낼 때 검사가 확인합니다.
 - `check-java.sh`는 `jq`가 필요합니다.
 - `scripts/check-imports.sh`는 `ArchitectureTest`를 보완합니다. `ArchitectureTest`는 `domain`의 `java.sql` 참조를 허용합니다. 컴파일할 때 값으로 바뀌는 상수 참조도 찾지 못해요.
-- `check-imports.sh`는 import 문만 읽습니다. 전체 이름으로 참조한 상수는 두 검사 모두 찾지 못합니다.
+- `check-imports.sh`는 package 문과 import 문만 읽습니다. 전체 이름으로 참조한 상수는 두 검사 모두 찾지 못합니다.
 - 패키지 규칙을 바꾸면 `ArchitectureTest`, `check-imports.sh`, `docs/architecture.md`를 함께 바꿉니다.
 - 검사를 바꾸면 `scripts/test-hooks.sh`를 실행합니다.
 
-검사를 정하는 파일은 `scripts/`, `.claude/`, `.github/workflows/`, `AGENTS.md`, `CLAUDE.md`, `build.gradle`, `settings.gradle`, `.gitattributes`, `ArchitectureTest`, `StepTransactionRules`입니다. 실패하는 검사를 통과시키려고 이 파일을 고치지 않습니다. 올바른 변경을 규칙이 막으면, 멈추고 관리자에게 묻습니다. CI는 이 파일을 바꾸는 PR에 경고를 남깁니다.
+검사를 정하는 파일은 `scripts/`, `.claude/`, `.github/workflows/`, `AGENTS.md`, `CLAUDE.md`, `build.gradle`, `settings.gradle`, `.gitattributes`, `ArchitectureTest`, `BatchApplicationTest`, `StepTransactionRules`, `StepTransactionRulesTest`, 그리고 `src/test/java`의 `job` 패키지입니다. `BatchApplicationTest`에는 `StepTransactionRules`의 예외 목록이, `job` 패키지에는 재시작 테스트가 있습니다. 실패하는 검사를 통과시키려고 이 파일을 고치지 않습니다. 올바른 변경을 규칙이 막으면, 멈추고 관리자에게 묻습니다. CI는 이 파일을 바꾸는 PR에 경고를 남깁니다.

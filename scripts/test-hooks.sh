@@ -58,6 +58,14 @@ expect_imports() {
   report "$expected" "$actual" "$reason" "$label"
 }
 
+expect_architecture() {
+  local expected=$1 reason=$2 label=$3
+  local actual=0
+  (cd "$tree" && ./gradlew --console=plain test --tests '*.ArchitectureTest') \
+    > "$work/output.log" 2>&1 || actual=$?
+  report "$expected" "$actual" "$reason" "$label"
+}
+
 java_file() {
   local package=$1 name=$2
   shift 2
@@ -103,6 +111,26 @@ reset_probe
 
 java_file hookcheck.domain HookRule "import $base.hookother.domain.OtherRule;" 'class HookRule {}'
 expect_imports 1 "a domain must not import another domain" "imports: domain uses another domain"
+reset_probe
+
+java_file hookcheck HookLoose 'class HookLoose {}'
+expect_imports 1 "a domain class must be in the domain, job, or infrastructure package" \
+  "imports: class directly in a domain package"
+reset_probe
+
+java_file hookcheck.support HookHelper 'class HookHelper {}'
+expect_imports 1 "a domain class must be in the domain, job, or infrastructure package" "imports: class outside the layers"
+expect_architecture 1 "should reside in any package" "test: ArchUnit layer rule"
+reset_probe
+
+java_file hookcheck.group.domain HookNested 'class HookNested {}'
+expect_imports 1 "a domain class must be in the domain, job, or infrastructure package" "imports: domain nested in a group"
+expect_architecture 1 "should reside in any package" "test: ArchUnit layer rule on a nested domain"
+reset_probe
+
+java_file hookcheck.domain.model HookModel 'class HookModel {}'
+expect_imports 0 "" "imports: package below a layer passes"
+expect_architecture 0 "" "test: package below a layer passes"
 reset_probe
 
 java_file hookcheck.domain HookBroken 'class HookBroken { Missing value; }'
@@ -157,7 +185,10 @@ commit_history() {
   git_history commit -q -m "$1"
 }
 
-mkdir -p "$history/scripts" "$history/docs"
+sample="src/test/java/sample"
+mkdir -p "$history/scripts" "$history/docs" "$history/$sample/point/job" "$history/$sample/point/domain"
+echo one > "$history/$sample/point/job/PointJobTest.java"
+echo one > "$history/$sample/point/domain/PointTest.java"
 echo one > "$history/scripts/old.sh"
 echo one > "$history/README.md"
 commit_history base
@@ -172,17 +203,21 @@ expect_flags() {
 }
 
 echo two > "$history/README.md"
+echo two > "$history/$sample/point/domain/PointTest.java"
 commit_history readme
 expect_flags "No changes to checks" "flag: unguarded change has no warning"
 
 git_history mv scripts/old.sh docs/old.sh
 echo rules > "$history/AGENTS.md"
-mkdir -p "$history/src/test/java/sample"
-echo rules > "$history/src/test/java/sample/ArchitectureTest.java"
+echo rules > "$history/$sample/ArchitectureTest.java"
+echo rules > "$history/$sample/BatchApplicationTest.java"
+git_history rm -q "$sample/point/job/PointJobTest.java"
 commit_history guarded
 expect_flags "::warning file=AGENTS.md::" "flag: agent rules"
 expect_flags "::warning file=scripts/old.sh::" "flag: script moved out of scripts"
-expect_flags "::warning file=src/test/java/sample/ArchitectureTest.java::" "flag: architecture test"
+expect_flags "::warning file=$sample/ArchitectureTest.java::" "flag: architecture test"
+expect_flags "::warning file=$sample/BatchApplicationTest.java::" "flag: exempt step list"
+expect_flags "::warning file=$sample/point/job/PointJobTest.java::" "flag: deleted job test"
 if grep -qF "file=README.md" "$work/output.log"; then
   echo "FAIL flag: README.md must not be flagged" >&2
   exit 1
