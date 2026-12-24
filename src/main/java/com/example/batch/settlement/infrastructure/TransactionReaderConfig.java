@@ -19,6 +19,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 class TransactionReaderConfig {
 
+    private static final int FETCH_SIZE = 1000;
+
     @Bean
     @StepScope
     ItemStreamReader<TransactionWithContract> transactionReader(
@@ -37,6 +39,7 @@ class TransactionReaderConfig {
                         """)
                 .queryArguments(range.from(), range.until())
                 .rowMapper((rs, rowNumber) -> toTransactionWithContract(rs))
+                .fetchSize(FETCH_SIZE)
                 .saveState(false)
                 .build();
     }

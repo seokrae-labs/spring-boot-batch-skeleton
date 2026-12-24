@@ -17,6 +17,7 @@ Spring Boot 4 + Spring Batch 6 single-module batch template with domain packages
 | JDK | 25. 빌드와 실행에 모두 필요합니다. `java -version`이 25인지 확인하세요 |
 | Gradle | 설치하지 않습니다. 저장소의 Gradle Wrapper를 씁니다 |
 | git, bash, perl, unzip | 아래 절차와 `scripts/`가 씁니다 |
+| Docker | 선택입니다. PostgreSQL 테스트가 씁니다. Docker가 없으면 그 테스트만 건너뛰고, 빌드 출력에 `SKIPPED`를 남깁니다 |
 | jq | Claude Code로 작업할 때만 필요합니다. `scripts/check-java.sh`가 씁니다 |
 
 ## 빠른 시작
@@ -101,6 +102,7 @@ rm -rf reports data
 ```
 
 - `jackson-databind`는 정산리포트만 씁니다. 새 도메인이 JSON을 쓰면 남깁니다.
+- PostgreSQL 드라이버와 Testcontainers 의존성은 남깁니다. 운영 DB가 PostgreSQL이 아니면, 그 DB의 드라이버와 Testcontainers 모듈로 바꿉니다.
 - `rm -rf reports data`는 정산을 실행해 만든 로컬 리포트와 로컬 DB를 지웁니다.
 - 설정 값 `settlement.*`는 `application.yml`에 없습니다. 고칠 곳이 없어요.
 - `BatchApplication`, `shared`, `BatchApplicationTest`, `ArchitectureTest`, `DomainCatalogTest`는 정산을 참조하지 않습니다.
@@ -121,6 +123,7 @@ rm -rf reports data
 - 업무 DB에 쓰는 Step은 `.transactionManager(...)`를 지정합니다.
 - 다시 실행하면 대상 범위의 결과를 지우고 처음부터 씁니다. 지우기 전에 입력을 검증합니다.
 - 잡에 `OverlappingRunGuard`를 등록하고, 대상 범위를 정하는 파라미터를 넘깁니다.
+- 리더는 `fetchSize`를 지정합니다. PostgreSQL 드라이버는 이 값이 없으면 조회 결과를 모두 메모리에 올립니다.
 - 리더는 `saveState(false)`, 모든 Step은 `allowStartIfComplete(true)`를 지정합니다.
 - 새 잡에는 재시작 테스트를 `<도메인>.job`에 둡니다.
 - 도메인의 클래스는 위 표의 세 패키지나 그 하위 패키지에 둡니다. 다른 패키지에 두면 검사가 실패합니다.
@@ -286,6 +289,7 @@ class OrderReaderConfig {
                         rs.getString("order_id"),
                         rs.getLong("amount"),
                         rs.getObject("ordered_on", LocalDate.class)))
+                .fetchSize(1000)
                 .saveState(false)
                 .build();
     }
@@ -710,10 +714,11 @@ java -cp "build/h2/*" org.h2.tools.Shell -url jdbc:h2:file:./data/job-repository
 
 ## 운영 DB로 바꾸기
 
-아래는 PostgreSQL의 예입니다. H2 의존성은 테스트와 로컬 실행이 쓰므로 남깁니다.
+아래는 PostgreSQL의 예입니다. PostgreSQL 드라이버는 `build.gradle`에 들어 있습니다. H2 의존성은 테스트와 로컬 실행이 쓰므로 남깁니다.
 
-1. JDBC 드라이버를 추가합니다. `build.gradle`의 `dependencies`에 `runtimeOnly 'org.postgresql:postgresql'`을 넣습니다. 버전은 Spring Boot BOM이 정합니다.
-2. 메타 DB에 메타 테이블을 만듭니다. 스크립트는 `spring-batch-core` jar의 `org/springframework/batch/core/schema-postgresql.sql`입니다. 다른 DB는 `schema-<db>.sql`을 씁니다.
+다른 DB를 쓰면 그 DB의 드라이버로 바꿉니다. 드라이버가 리더의 `fetchSize`대로 나눠 읽는지도 확인합니다. 따로 설정해야 하는 드라이버가 있습니다.
+
+1. 메타 DB에 메타 테이블을 만듭니다. 스크립트는 `spring-batch-core` jar의 `org/springframework/batch/core/schema-postgresql.sql`입니다. 다른 DB는 `schema-<db>.sql`을 씁니다.
 
    ```bash
    ./gradlew build
@@ -721,8 +726,8 @@ java -cp "build/h2/*" org.h2.tools.Shell -url jdbc:h2:file:./data/job-repository
    unzip -p build/batch/spring-batch-core-*.jar org/springframework/batch/core/schema-postgresql.sql > build/schema-postgresql.sql
    ```
 
-3. 업무 DB에 업무 테이블을 만듭니다. `schema.sql`을 운영 DB의 문법에 맞춰 적용합니다. `data.sql`은 예시 데이터라서 넣지 않습니다.
-4. 접속 정보를 환경 변수로 덮어씁니다.
+2. 업무 DB에 업무 테이블을 만듭니다. `schema.sql`을 운영 DB의 문법에 맞춰 적용합니다. `data.sql`은 예시 데이터라서 넣지 않습니다.
+3. 접속 정보를 환경 변수로 덮어씁니다.
 
 | 환경 변수 | 값 |
 |---|---|
