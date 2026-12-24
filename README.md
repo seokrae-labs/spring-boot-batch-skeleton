@@ -27,6 +27,7 @@ Spring Boot 4 + Spring Batch 6 single-module batch template with domain packages
 - 파일은 애플리케이션이 DB에 처음 접속할 때 생깁니다. 처음부터 다시 시작하려면 `data` 폴더를 지웁니다.
 - 경로는 실행한 폴더를 기준으로 합니다. 다른 폴더에서 실행하면 다른 DB를 씁니다.
 - 로컬 DB 파일 하나는 한 번에 한 프로세스만 열 수 있습니다.
+- 애플리케이션을 시작할 때마다 업무 DB에 `schema.sql`과 `data.sql`을 실행합니다. 없는 테이블과 예시 행만 만듭니다. 이미 있는 테이블과 행은 고치지 않아요. 스키마를 바꿨으면 `data` 폴더를 지웁니다.
 
 운영에서는 `application.yml`의 로컬용 값을 덮어씁니다. 예를 들어 환경 변수를 씁니다.
 
@@ -35,5 +36,8 @@ Spring Boot 4 + Spring Batch 6 single-module batch template with domain packages
 | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | 업무 DB 접속 정보 |
 | `BATCH_JOBREPOSITORY_DATASOURCE_URL`, `BATCH_JOBREPOSITORY_DATASOURCE_USERNAME`, `BATCH_JOBREPOSITORY_DATASOURCE_PASSWORD` | 메타 DB 접속 정보 |
 | `SPRING_BATCH_JDBC_INITIALIZESCHEMA` | `never`. 메타 테이블은 미리 만듭니다 |
+| `SPRING_SQL_INIT_MODE` | `never`. 업무 테이블은 미리 만듭니다 |
+
+`SPRING_SQL_INIT_MODE`를 빠뜨리면 운영 업무 DB에 `schema.sql`과 `data.sql`의 예시 데이터를 넣으려고 시도합니다.
 
 H2가 아닌 DB를 쓰면 JDBC 드라이버 의존성을 추가해야 합니다.

@@ -2,6 +2,10 @@ spring:
   datasource:
     url: jdbc:h2:file:./data/business
     username: sa
+  sql:
+    init:
+      mode: always
+      encoding: UTF-8
   batch:
     jdbc:
       initialize-schema: always
