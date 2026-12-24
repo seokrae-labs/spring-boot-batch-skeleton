@@ -20,3 +20,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew build --warning-mode=fail
       - run: scripts/smoke-test.sh
+      - run: scripts/check-imports.sh
+      - run: scripts/test-hooks.sh
+      - run: shellcheck scripts/*.sh
+
+  guarded-paths:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Flag changes to checks, build rules, and agent rules
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/flag-guarded-changes.sh "origin/$BASE_REF"
