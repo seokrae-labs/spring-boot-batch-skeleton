@@ -26,7 +26,7 @@ esac
 "$root/scripts/check-imports.sh" >&2 || exit 2
 
 if ! output=$(cd "$root" && ./gradlew --console=plain test --tests '*.ArchitectureTest' 2>&1); then
-  printf '%s\n' "$output" | grep -vE '^[[:space:]]+at ' | head -80 >&2
+  printf '%s\n' "$output" | grep -vE '^[[:space:]]+at | INFO .*\[ionShutdownHook\]' | head -80 >&2
   echo "check-java.sh: compile or architecture check failed (AGENTS.md)" >&2
   exit 2
 fi
