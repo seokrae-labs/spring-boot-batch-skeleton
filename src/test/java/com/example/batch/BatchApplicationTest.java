@@ -17,10 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 
-@SpringBootTest(properties = {
-    "spring.sql.init.mode=always",
-    "spring.sql.init.schema-locations=classpath:business-marker-schema.sql"
-})
+@SpringBootTest
 class BatchApplicationTest {
 
     @Autowired
@@ -54,9 +51,9 @@ class BatchApplicationTest {
     void createsJobRepositoryTablesOnlyInJobRepositoryDatabase() {
         assertThat(tables(jobRepositoryDataSource))
                 .contains("BATCH_JOB_INSTANCE", "BATCH_JOB_EXECUTION", "BATCH_STEP_EXECUTION")
-                .doesNotContain("BUSINESS_MARKER");
+                .doesNotContain("MERCHANT_CONTRACTS", "TRANSACTIONS", "SETTLEMENTS");
         assertThat(tables(dataSource))
-                .contains("BUSINESS_MARKER")
+                .contains("MERCHANT_CONTRACTS", "TRANSACTIONS", "SETTLEMENTS")
                 .noneMatch(table -> table.startsWith("BATCH_"));
     }
 
