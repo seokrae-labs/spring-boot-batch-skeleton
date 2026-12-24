@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:h2:file:./data/business
+    username: sa
+  batch:
+    jdbc:
+      initialize-schema: always
+
+batch:
+  job-repository:
+    datasource:
+      url: jdbc:h2:file:./data/job-repository
+      username: sa

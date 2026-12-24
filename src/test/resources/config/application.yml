@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:business
+
+batch:
+  job-repository:
+    datasource:
+      url: jdbc:h2:mem:job-repository
