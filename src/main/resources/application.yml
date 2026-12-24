@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:h2:file:./data/business
+    url: jdbc:h2:file:./data/business;DB_CLOSE_ON_EXIT=FALSE
     username: sa
   sql:
     init:
@@ -13,5 +13,5 @@ logging:
 batch:
   job-repository:
     datasource:
-      url: jdbc:h2:file:./data/job-repository
+      url: jdbc:h2:file:./data/job-repository;DB_CLOSE_ON_EXIT=FALSE
       username: sa

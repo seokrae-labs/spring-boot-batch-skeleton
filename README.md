@@ -502,13 +502,16 @@ java -jar build/libs/spring-boot-batch-skeleton.jar --spring.profiles.active=loc
 
 #### 스모크 테스트 바꾸기
 
-정산을 지웠으면 `scripts/smoke-test.sh` 위쪽의 네 변수를 새 잡의 값으로 바꿉니다. 정산을 남겼으면 바꾸지 않아도 됩니다. 아래 명령은 `pointJob`의 값으로 바꿉니다.
+정산을 지웠으면 `scripts/smoke-test.sh` 위쪽의 일곱 변수를 새 잡의 값으로 바꿉니다. 정산을 남겼으면 바꾸지 않아도 됩니다. 아래 명령은 `pointJob`의 값으로 바꿉니다.
 
 ```bash
 perl -0pi -e 's/^job_name=.*$/job_name=pointJob/m;
   s/^success_parameter=.*$/success_parameter=orderDate=2026-04-01/m;
   s/^failure_parameter=.*$/failure_parameter=orderDate=2026-01-01/m;
-  s/^fix_failure_sql="[^"]*"/fix_failure_sql="insert into orders values (\x27SMOKE\x27, 10000, date \x272026-01-01\x27)"/m' scripts/smoke-test.sh
+  s/^fix_failure_sql="[^"]*"/fix_failure_sql="insert into orders values (\x27SMOKE\x27, 10000, date \x272026-01-01\x27)"/m;
+  s/^stop_parameter=.*$/stop_parameter=orderDate=2026-02-01/m;
+  s/^stop_step=.*$/stop_step=earnPointsStep/m;
+  s/^fill_stop_sql="[^"]*"/fill_stop_sql="insert into orders select \x27STOP\x27 || x, 10000, date \x272026-02-01\x27 from system_range(1, 50000)"/m' scripts/smoke-test.sh
 scripts/smoke-test.sh
 ```
 
@@ -518,6 +521,9 @@ scripts/smoke-test.sh
 | `success_parameter` | `data.sql`의 데이터로 `COMPLETED`가 되는 파라미터 |
 | `failure_parameter` | 입력이 없어 `FAILED`가 되는 파라미터 |
 | `fix_failure_sql` | 실패한 실행이 재시작에 성공하도록 업무 DB에 입력을 넣는 SQL |
+| `stop_parameter` | SIGTERM으로 멈출 실행의 파라미터 |
+| `stop_step` | SIGTERM을 보낼 때 실행 중인 청크 Step의 이름 |
+| `fill_stop_sql` | `stop_step`이 몇 초 넘게 걸리도록 업무 DB에 입력을 많이 넣는 SQL |
 
 ### 6. 문서와 에이전트 지침 고치기
 
@@ -552,11 +558,12 @@ scripts/smoke-test.sh
 | `1` | 시작 오류. 잡 이름 없음, 없는 잡 이름, 필수 파라미터 누락, 이미 완료한 실행, DB 접속 실패 같은 예외. `recover`와 `restart`의 거절 |
 | `4` | 잡이 `STOPPED` |
 | `5` | 잡이 `FAILED` |
+| `143` | SIGTERM을 받아 종료. 잡의 상태는 [메타 DB에서 확인](#sigterm으로-종료하기)합니다 |
 
 - `4`와 `5`는 Spring Boot의 `JobExecutionExitCodeGenerator`가 `BatchStatus`의 순번으로 정합니다.
 - `1`의 원인은 로그의 예외 메시지로 구분합니다.
 - `restart`의 종료 코드는 다시 실행한 잡의 결과를 따릅니다.
-- `0`, `1`, `5`는 `scripts/smoke-test.sh`가 실제 jar로 검사합니다.
+- `0`, `1`, `5`, `143`은 `scripts/smoke-test.sh`가 실제 jar로 검사합니다.
 
 ## settlementJob 실행
 
@@ -601,9 +608,22 @@ reports/2026-04-01/M002.json
 
 잡이 실행되는 동안의 로그에는 `[잡 이름 실행 ID]`가 붙습니다. `recover`와 `restart`에 넘길 실행 ID를 로그에서 찾을 수 있습니다. 모든 잡에 자동으로 적용됩니다. 잡 실행 전후의 로그와 다른 스레드의 로그에는 붙지 않습니다. 자세한 내용은 [docs/architecture.md의 로그 절](docs/architecture.md#로그)에 있습니다.
 
+## SIGTERM으로 종료하기
+
+잡을 실행하는 동안 SIGTERM을 받으면, 애플리케이션은 잡을 멈추고 상태를 메타 DB에 저장한 뒤 종료합니다. 컨테이너를 내릴 때나 `kill <PID>`를 실행할 때가 여기에 속합니다.
+
+1. 실행 중인 Step은 처리하던 청크나 Tasklet 호출 한 번을 끝내고 멈춥니다.
+2. 잡은 `STOPPED`로 저장됩니다. 같은 파라미터로 다시 실행하거나 `restart <실행 ID>`를 실행하면 처음부터 다시 처리합니다. `recover`는 필요 없습니다.
+3. 프로세스는 종료 코드 143으로 끝납니다. 멈추는 사이에 잡이 끝나면 상태는 `COMPLETED`나 `FAILED`이고, 종료 코드는 그대로 143입니다.
+
+- 기다리는 한도는 30초입니다. `SPRING_LIFECYCLE_TIMEOUTPERSHUTDOWNPHASE`로 바꿉니다. 예: `60s`
+- 한도 안에 멈추지 못하면 프로세스를 끝냅니다. 실행은 `STARTED`로 남으므로 [복구](#강제-종료된-잡-복구)합니다.
+- 스케줄러나 컨테이너가 SIGTERM 뒤에 SIGKILL을 보내기까지의 시간은 이 한도보다 길게 잡습니다.
+- 멈춘 `settlementJob`의 매출일에는 정산이 일부만 있을 수 있습니다. 다시 실행할 때까지 그 매출일의 정산을 쓰지 않습니다.
+
 ## 강제 종료된 잡 복구
 
-`kill -9`, 메모리 부족, 서버 장애로 프로세스가 끝나면 실행이 `STARTED`로 남습니다. 이때 같은 파라미터로 실행하면 Spring Batch가 거절해요. `recover`로 실행을 `FAILED`로 바꾼 뒤 `restart`로 다시 실행합니다.
+`kill -9`, 메모리 부족, 서버 장애로 프로세스가 끝나거나 SIGTERM의 대기 한도를 넘기면 실행이 `STARTED`로 남습니다. 이때 같은 파라미터로 실행하면 Spring Batch가 거절해요. `recover`로 실행을 `FAILED`로 바꾼 뒤 `restart`로 다시 실행합니다.
 
 > [!WARNING]
 > `recover`를 실행하기 전에 그 실행의 프로세스가 끝났는지 먼저 확인하세요. `recover`는 프로세스가 살아 있는지 검사하지 않습니다. 실행 중인 잡을 `recover`하고 `restart`하면 같은 잡이 동시에 두 번 실행됩니다.
