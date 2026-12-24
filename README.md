@@ -120,6 +120,7 @@ rm -rf reports data
 
 - 업무 DB에 쓰는 Step은 `.transactionManager(...)`를 지정합니다.
 - 다시 실행하면 대상 범위의 결과를 지우고 처음부터 씁니다. 지우기 전에 입력을 검증합니다.
+- 잡에 `OverlappingRunGuard`를 등록하고, 대상 범위를 정하는 파라미터를 넘깁니다.
 - 리더는 `saveState(false)`, 모든 Step은 `allowStartIfComplete(true)`를 지정합니다.
 - 새 잡에는 재시작 테스트를 `<도메인>.job`에 둡니다.
 - 도메인의 클래스는 위 표의 세 패키지나 그 하위 패키지에 둡니다. 다른 패키지에 두면 검사가 실패합니다.
@@ -299,6 +300,7 @@ package com.example.batch.point.job;
 import com.example.batch.point.domain.Order;
 import com.example.batch.point.domain.Point;
 import com.example.batch.point.domain.PointRepository;
+import com.example.batch.shared.batch.OverlappingRunGuard;
 import java.time.LocalDate;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
@@ -322,6 +324,7 @@ class PointJobConfig {
     Job pointJob(JobRepository jobRepository, Step verifyOrdersStep, Step clearPointsStep, Step earnPointsStep) {
         return new JobBuilder("pointJob", jobRepository)
                 .validator(new DefaultJobParametersValidator(new String[] {"orderDate"}, new String[0]))
+                .listener(new OverlappingRunGuard(jobRepository, "orderDate"))
                 .start(verifyOrdersStep)
                 .next(clearPointsStep)
                 .next(earnPointsStep)
@@ -594,9 +597,11 @@ reports/2026-04-01/M002.json
 |---|---|
 | 실패한 실행의 재시작 | 같은 파라미터로 다시 실행하거나 `restart <실행 ID>`를 씁니다. 하루치를 처음부터 다시 정산합니다 |
 | 강제 종료된 실행 | [강제 종료된 잡 복구](#강제-종료된-잡-복구)를 따릅니다 |
-| 완료한 매출일의 재정산 | 새 파라미터를 덧붙입니다. 예: `soldDate=2026-04-01 run=2`. 이전에 쓰지 않은 값을 씁니다 |
+| 완료한 매출일의 재정산 | 새 파라미터를 덧붙입니다. 예: `soldDate=2026-04-01 run=2`. 이전에 쓰지 않은 값을 씁니다. 그 매출일의 다른 실행이 끝난 뒤에 실행합니다 |
 
 완료한 파라미터로 다시 실행하면 Spring Batch가 실행을 거절합니다.
+
+같은 매출일의 실행이 끝나지 않았으면, `run`을 덧붙인 실행도 정산을 지우기 전에 실패합니다(종료 코드 5). 로그의 `has not ended in job execution [12]`에서 막고 있는 실행 ID를 확인합니다. 앞 실행이 돌고 있으면 끝날 때까지 기다립니다. 프로세스가 이미 끝났으면 [복구](#강제-종료된-잡-복구)한 뒤 다시 실행합니다.
 
 | 설정 | 기본값 | 뜻 |
 |---|---|---|

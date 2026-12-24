@@ -194,6 +194,20 @@ class SettlementJobTest {
     }
 
     @Test
+    void rejectsAnotherRunOfSoldDateUntilExecutionLeftStartedIsRecovered() throws Exception {
+        JobExecution killed = run(parameters());
+        leaveStarted(killed);
+
+        JobExecution rejected = run(parameters());
+
+        assertThat(rejected.getStatus()).isEqualTo(BatchStatus.FAILED);
+        assertThat(rejected.getStepExecutions()).isEmpty();
+        assertThat(settledIds()).containsExactly("T001", "T002", "T003", "T004", "T005");
+        command("recover", killed);
+        assertThat(run(parameters()).getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    }
+
+    @Test
     void settlesAgainOnRestartAfterSettlingCompleted() throws Exception {
         corruptAfterSaving("T005", "delete from settlements where transaction_id = 'T005'");
         JobParameters parameters = parameters();

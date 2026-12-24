@@ -8,6 +8,7 @@ import com.example.batch.settlement.domain.SettlementReportStore;
 import com.example.batch.settlement.domain.SettlementRepository;
 import com.example.batch.settlement.domain.TransactionRepository;
 import com.example.batch.settlement.domain.TransactionWithContract;
+import com.example.batch.shared.batch.OverlappingRunGuard;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -42,6 +43,7 @@ class SettlementJobConfig {
             Step exportReportStep) {
         return new JobBuilder("settlementJob", jobRepository)
                 .validator(new DefaultJobParametersValidator(new String[] {SOLD_DATE}, new String[0]))
+                .listener(new OverlappingRunGuard(jobRepository, SOLD_DATE))
                 .start(verifyTransactionsStep)
                 .next(clearSettlementsStep)
                 .next(settleTransactionsStep)
