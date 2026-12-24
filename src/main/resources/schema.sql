@@ -28,4 +28,4 @@ create table if not exists settlements (
     payout_amount  bigint                      not null
 );
 
-create index if not exists idx_settlements_sold_date on settlements (sold_date);
+create index if not exists idx_settlements_sold_date_merchant on settlements (sold_date, merchant_id);
