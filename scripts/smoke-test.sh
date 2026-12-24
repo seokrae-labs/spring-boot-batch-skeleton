@@ -3,6 +3,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+job_name=settlementJob
+success_parameter=soldDate=2026-04-01
+failure_parameter=soldDate=2026-01-01
+fix_failure_sql="insert into transactions
+  values ('SMOKE', 'M001', 'APPROVAL', 10000, timestamp with time zone '2026-01-01 10:00:00+09:00')"
+
 jar="$PWD/build/libs/spring-boot-batch-skeleton.jar"
 if [ ! -f "$jar" ]; then
   echo "FAIL $jar not found, run ./gradlew build first" >&2
@@ -31,22 +37,22 @@ expect_exit() {
   echo "ok   $label (exit $actual)"
 }
 
-job=--spring.batch.job.name=settlementJob
+job=--spring.batch.job.name=$job_name
 
 expect_exit 1 "spring.batch.job.name is required" "rejects a missing job name" \
-  soldDate=2026-04-01
+  "$success_parameter"
 expect_exit 1 "No job found with name 'unknownJob'" "rejects an unknown job name" \
-  --spring.batch.job.name=unknownJob soldDate=2026-04-01
+  --spring.batch.job.name=unknownJob "$success_parameter"
 expect_exit 1 "InvalidJobParametersException" "rejects a missing job parameter" \
   "$job"
 expect_exit 0 "status: [COMPLETED]" "completes the job" \
-  "$job" soldDate=2026-04-01
+  "$job" "$success_parameter"
 expect_exit 1 "JobInstanceAlreadyCompleteException" "rejects a completed execution" \
-  "$job" soldDate=2026-04-01
+  "$job" "$success_parameter"
 expect_exit 5 "status: [FAILED]" "reports a failed job" \
-  "$job" soldDate=2026-01-01
+  "$job" "$failure_parameter"
 
-failed_id=$(sed -n 's/.*\[settlementJob \([0-9][0-9]*\)\].*/\1/p' output.log | head -1)
+failed_id=$(sed -n "s/.*\\[$job_name \\([0-9][0-9]*\\)\\].*/\\1/p" output.log | head -1)
 if [ -z "$failed_id" ]; then
   echo "FAIL the log of the failed job does not show its execution id" >&2
   tail -40 output.log >&2
@@ -62,7 +68,7 @@ expect_exit 1 "status is FAILED" "rejects recovering a finished execution" \
 expect_exit 5 "status: [FAILED]" "restarts a failed execution" \
   restart "$failed_id"
 
-stuck_id=$(sed -n 's/.*\[settlementJob \([0-9][0-9]*\)\].*/\1/p' output.log | head -1)
+stuck_id=$(sed -n "s/.*\\[$job_name \\([0-9][0-9]*\\)\\].*/\\1/p" output.log | head -1)
 unzip -oqj "$jar" 'BOOT-INF/lib/h2-*.jar' -d h2
 run_sql() {
   "$java_cmd" -cp "h2/*" org.h2.tools.Shell -url "jdbc:h2:file:./data/$1" -user sa -password "" -sql "$2" > /dev/null
@@ -73,11 +79,9 @@ run_sql job-repository "
   where job_execution_id = $stuck_id and status = 'FAILED'"
 
 expect_exit 1 "JobExecutionAlreadyRunningException" "rejects a start while the execution is left STARTED" \
-  "$job" soldDate=2026-01-01
+  "$job" "$failure_parameter"
 expect_exit 0 "STARTED -> FAILED" "recovers a stuck execution" \
   recover "$stuck_id"
-run_sql business "
-  insert into transactions
-  values ('SMOKE', 'M001', 'APPROVAL', 10000, timestamp with time zone '2026-01-01 10:00:00+09:00')"
+run_sql business "$fix_failure_sql"
 expect_exit 0 "status: [COMPLETED]" "restarts the recovered execution" \
   restart "$stuck_id"

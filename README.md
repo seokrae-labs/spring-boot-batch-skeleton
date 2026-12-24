@@ -1,29 +1,488 @@
 # spring-boot-batch-skeleton
 Spring Boot 4 + Spring Batch 6 single-module batch template with domain packages and separated job repository and business databases
 
-## 예시 도메인: 정산
+도메인별 패키지를 둔 단일 모듈 배치 템플릿입니다. 잡 이력을 담는 메타 DB와 업무 DB를 분리했어요. 예시 도메인으로 [정산](docs/settlement.md)이 들어 있습니다.
 
-정산은 이 템플릿의 구조를 보여 주는 **예시 도메인**입니다. 새 프로젝트는 정산을 지우고 자기 도메인을 넣습니다. `BatchApplication`과 `shared` 패키지는 정산을 참조하지 않아요.
-
-정산에 속한 파일은 다음 위치에 있습니다.
-
-| 위치 | 내용 |
+| 하려는 일 | 절 |
 |---|---|
-| `src/main/java/com/example/batch/settlement/` | 도메인, 잡, DB와 JSON 구현 |
-| `src/main/resources/schema.sql`, `data.sql` | 업무 테이블과 예시 데이터. 지금은 전부 정산의 것입니다 |
-| `src/test/java/com/example/batch/settlement/` | 정산 테스트 |
-| `src/test/java/com/example/batch/BatchApplicationTest.java` | 공통 테스트지만 정산의 테이블 이름을 확인합니다 |
-| `docs/settlement.md`, `docs/architecture.md` | 정산 정의. 아키텍처 문서는 정산을 예로 듭니다 |
-| `README.md` | 이 절과 `settlementJob` 실행 절 |
-| `build.gradle`, `gradle/libs.versions.toml` | `jackson-databind` 의존성. 지금은 정산리포트만 씁니다 |
-| `.gitignore` | `/reports/` |
-| `scripts/smoke-test.sh` | 공통 스크립트지만 `settlementJob`과 정산 파라미터로 검사합니다 |
-
-설정 값 `settlement.*`는 `application.yml`에 없습니다. 기본값이 코드에 있습니다.
+| 받아서 실행하기 | [빠른 시작](#빠른-시작) |
+| 내 프로젝트로 바꾸기 | [템플릿으로 시작하기](#템플릿으로-시작하기) |
+| 운영 DB 연결하기 | [운영 DB로 바꾸기](#운영-db로-바꾸기) |
+| 다른 템플릿과 비교하기 | [spring-batch-skeleton과의 차이](#spring-batch-skeleton과의-차이) |
 
 ## 요구 사항
 
-- JDK 25. Gradle은 설치하지 않아도 됩니다. 저장소의 Gradle Wrapper를 사용합니다.
+| 항목 | 내용 |
+|---|---|
+| JDK | 25. 빌드와 실행에 모두 필요합니다. `java -version`이 25인지 확인하세요 |
+| Gradle | 설치하지 않습니다. 저장소의 Gradle Wrapper를 씁니다 |
+| git, bash, perl, unzip | 아래 절차와 `scripts/`가 씁니다 |
+| jq | Claude Code로 작업할 때만 필요합니다. `scripts/check-java.sh`가 씁니다 |
+
+## 빠른 시작
+
+```bash
+git clone https://github.com/seokrae-labs/spring-boot-batch-skeleton.git
+cd spring-boot-batch-skeleton
+./gradlew build
+java -jar build/libs/spring-boot-batch-skeleton.jar --spring.batch.job.name=settlementJob soldDate=2026-04-01
+```
+
+`status: [COMPLETED]` 로그가 나오고 `reports/2026-04-01/`에 파일이 생기면 성공입니다. 같은 명령을 다시 실행하면 Spring Batch가 완료한 실행이라서 거절합니다.
+
+## 템플릿으로 시작하기
+
+아래 순서대로 합니다. 명령은 모두 저장소 루트에서 실행합니다.
+
+1. [복제](#1-복제)
+2. [프로젝트 이름 바꾸기](#2-프로젝트-이름-바꾸기)
+3. [패키지 이름 바꾸기](#3-패키지-이름-바꾸기)
+4. [정산 지우기](#4-정산-지우기) (정산을 남기면 건너뜁니다)
+5. [도메인 추가하기](#5-도메인-추가하기)
+6. [문서와 에이전트 지침 고치기](#6-문서와-에이전트-지침-고치기)
+
+### 1. 복제
+
+```bash
+git clone --depth 1 https://github.com/seokrae-labs/spring-boot-batch-skeleton.git my-batch
+cd my-batch
+rm -rf .git
+git init -b main
+git add -A
+git commit -m "chore: start from spring-boot-batch-skeleton"
+```
+
+GitHub 저장소에 **Use this template** 버튼이 보이면, 버튼으로 새 저장소를 만들고 복제해도 됩니다. 버튼으로 만들면 저장소 설정은 복사되지 않아요. `main` 보호 규칙(CI의 `build` 통과 필수)은 새로 설정합니다.
+
+### 2. 프로젝트 이름 바꾸기
+
+jar 이름이 바뀝니다. `NAME`을 원하는 이름으로 바꿔 실행합니다.
+
+```bash
+NAME=my-batch
+git grep -lz 'spring-boot-batch-skeleton' -- settings.gradle scripts README.md \
+  | xargs -0 perl -pi -e "s/(?<!seokrae-labs\/)spring-boot-batch-skeleton/$NAME/g"
+```
+
+`LICENSE`의 저작권자는 직접 고칩니다.
+
+### 3. 패키지 이름 바꾸기
+
+`NEW`를 원하는 패키지로 바꿔 실행합니다. `com.example.batch`의 하위 패키지는 쓸 수 없어요.
+
+```bash
+NEW=com.acme.billing
+NEW_DIR=$(echo "$NEW" | tr . /)
+git grep -lz 'com\.example\.batch' | xargs -0 perl -pi -e "s/com\\.example\\.batch/$NEW/g"
+git grep -lz 'com/example/batch' | xargs -0 perl -pi -e "s#com/example/batch#$NEW_DIR#g"
+for source in src/main/java src/test/java; do
+  mkdir -p "$source/$NEW_DIR"
+  git mv "$source"/com/example/batch/* "$source/$NEW_DIR"/
+done
+find src -type d -empty -delete
+./gradlew build
+git add -A
+git commit -m "chore: rename project and package"
+```
+
+이 명령은 README의 경로와 패키지 이름도 함께 바꿉니다. 검사 스크립트와 `ArchitectureTest`는 `@SpringBootApplication` 클래스의 패키지를 읽으므로 고치지 않아요.
+
+### 4. 정산 지우기
+
+정산에 속한 코드, 테스트, 문서, 테이블, 의존성을 지웁니다.
+
+```bash
+git rm -r -q src/main/java/com/example/batch/settlement src/test/java/com/example/batch/settlement
+git rm -q docs/settlement.md src/main/resources/schema.sql src/main/resources/data.sql
+perl -ni -e 'print unless /jackson/' build.gradle gradle/libs.versions.toml
+perl -ni -e 'print unless m{^/reports/$}' .gitignore
+rm -rf reports data
+./gradlew build
+```
+
+- `jackson-databind`는 정산리포트만 씁니다. 새 도메인이 JSON을 쓰면 남깁니다.
+- `rm -rf reports data`는 정산을 실행해 만든 로컬 리포트와 로컬 DB를 지웁니다.
+- 설정 값 `settlement.*`는 `application.yml`에 없습니다. 고칠 곳이 없어요.
+- `BatchApplication`, `shared`, `BatchApplicationTest`, `ArchitectureTest`는 정산을 참조하지 않습니다.
+- `scripts/smoke-test.sh`는 정산 잡을 실행합니다. 잡을 추가한 뒤 [스모크 테스트를 바꿔야](#스모크-테스트-바꾸기) CI가 통과합니다.
+
+### 5. 도메인 추가하기
+
+예시로 `point` 도메인을 만듭니다. `pointJob`은 주문일 하루의 주문마다 적립 포인트를 저장해요. 이름과 내용을 자기 업무로 바꿔 씁니다.
+
+| 패키지 | 두는 것 |
+|---|---|
+| `point.domain` | 업무 규칙, 저장소 인터페이스. `java.*`와 `domain` 패키지만 import합니다 |
+| `point.job` | Job과 Step, 트랜잭션 경계 |
+| `point.infrastructure` | `domain` 인터페이스의 구현, SQL |
+
+지켜야 할 규칙은 다음과 같습니다. 이유는 [docs/architecture.md](docs/architecture.md#db-분리)에 있습니다.
+
+- 업무 DB에 쓰는 Step은 `.transactionManager(...)`를 지정합니다.
+- 다시 실행하면 대상 범위의 결과를 지우고 처음부터 씁니다. 지우기 전에 입력을 검증합니다.
+- 리더는 `saveState(false)`, 모든 Step은 `allowStartIfComplete(true)`를 지정합니다.
+- 새 잡에는 재시작 테스트를 둡니다.
+- 클래스 이름과 빈 이름은 모든 도메인에서 겹치지 않게 짓습니다.
+
+**새 파일** `src/main/java/com/example/batch/point/domain/Order.java`
+
+```java
+package com.example.batch.point.domain;
+
+import java.time.LocalDate;
+
+public record Order(String orderId, long amount, LocalDate orderedOn) {
+}
+```
+
+**새 파일** `src/main/java/com/example/batch/point/domain/Point.java`
+
+```java
+package com.example.batch.point.domain;
+
+import java.time.LocalDate;
+
+public record Point(String orderId, LocalDate orderDate, long points) {
+
+    public static Point of(Order order) {
+        return new Point(order.orderId(), order.orderedOn(), order.amount() / 100);
+    }
+}
+```
+
+**새 파일** `src/main/java/com/example/batch/point/domain/PointRepository.java`
+
+```java
+package com.example.batch.point.domain;
+
+import java.time.LocalDate;
+import java.util.List;
+
+public interface PointRepository {
+
+    long countOrders(LocalDate orderDate);
+
+    int deleteByOrderDate(LocalDate orderDate);
+
+    void saveAll(List<? extends Point> points);
+}
+```
+
+**새 파일** `src/main/java/com/example/batch/point/infrastructure/JdbcPointRepository.java`
+
+```java
+package com.example.batch.point.infrastructure;
+
+import com.example.batch.point.domain.Point;
+import com.example.batch.point.domain.PointRepository;
+import java.time.LocalDate;
+import java.util.List;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class JdbcPointRepository implements PointRepository {
+
+    private final JdbcTemplate jdbcTemplate;
+
+    JdbcPointRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @Override
+    public long countOrders(LocalDate orderDate) {
+        return jdbcTemplate.queryForObject(
+                "select count(*) from orders where ordered_on = ?", Long.class, orderDate);
+    }
+
+    @Override
+    public int deleteByOrderDate(LocalDate orderDate) {
+        return jdbcTemplate.update("delete from order_points where ordered_on = ?", orderDate);
+    }
+
+    @Override
+    public void saveAll(List<? extends Point> points) {
+        jdbcTemplate.batchUpdate(
+                "insert into order_points (order_id, ordered_on, points) values (?, ?, ?)",
+                points.stream()
+                        .map(point -> new Object[] {point.orderId(), point.orderDate(), point.points()})
+                        .toList());
+    }
+}
+```
+
+**새 파일** `src/main/java/com/example/batch/point/infrastructure/OrderReaderConfig.java`
+
+```java
+package com.example.batch.point.infrastructure;
+
+import com.example.batch.point.domain.Order;
+import java.time.LocalDate;
+import javax.sql.DataSource;
+import org.springframework.batch.core.configuration.annotation.StepScope;
+import org.springframework.batch.infrastructure.item.ItemStreamReader;
+import org.springframework.batch.infrastructure.item.database.builder.JdbcCursorItemReaderBuilder;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration(proxyBeanMethods = false)
+class OrderReaderConfig {
+
+    @Bean
+    @StepScope
+    ItemStreamReader<Order> orderReader(
+            DataSource dataSource, @Value("#{jobParameters['orderDate']}") LocalDate orderDate) {
+        return new JdbcCursorItemReaderBuilder<Order>()
+                .name("orderReader")
+                .dataSource(dataSource)
+                .sql("select order_id, amount, ordered_on from orders where ordered_on = ? order by order_id")
+                .queryArguments(orderDate)
+                .rowMapper((rs, rowNumber) -> new Order(
+                        rs.getString("order_id"),
+                        rs.getLong("amount"),
+                        rs.getObject("ordered_on", LocalDate.class)))
+                .saveState(false)
+                .build();
+    }
+}
+```
+
+**새 파일** `src/main/java/com/example/batch/point/job/PointJobConfig.java`
+
+```java
+package com.example.batch.point.job;
+
+import com.example.batch.point.domain.Order;
+import com.example.batch.point.domain.Point;
+import com.example.batch.point.domain.PointRepository;
+import java.time.LocalDate;
+import org.springframework.batch.core.configuration.annotation.StepScope;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.builder.JobBuilder;
+import org.springframework.batch.core.job.parameters.DefaultJobParametersValidator;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.batch.core.step.Step;
+import org.springframework.batch.core.step.builder.StepBuilder;
+import org.springframework.batch.core.step.tasklet.Tasklet;
+import org.springframework.batch.infrastructure.item.ItemStreamReader;
+import org.springframework.batch.infrastructure.repeat.RepeatStatus;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.PlatformTransactionManager;
+
+@Configuration(proxyBeanMethods = false)
+class PointJobConfig {
+
+    @Bean
+    Job pointJob(JobRepository jobRepository, Step verifyOrdersStep, Step clearPointsStep, Step earnPointsStep) {
+        return new JobBuilder("pointJob", jobRepository)
+                .validator(new DefaultJobParametersValidator(new String[] {"orderDate"}, new String[0]))
+                .start(verifyOrdersStep)
+                .next(clearPointsStep)
+                .next(earnPointsStep)
+                .build();
+    }
+
+    @Bean
+    Step verifyOrdersStep(
+            JobRepository jobRepository,
+            PlatformTransactionManager transactionManager,
+            Tasklet verifyOrdersTasklet) {
+        return new StepBuilder("verifyOrdersStep", jobRepository)
+                .tasklet(verifyOrdersTasklet)
+                .transactionManager(transactionManager)
+                .allowStartIfComplete(true)
+                .build();
+    }
+
+    @Bean
+    Step clearPointsStep(
+            JobRepository jobRepository,
+            PlatformTransactionManager transactionManager,
+            Tasklet clearPointsTasklet) {
+        return new StepBuilder("clearPointsStep", jobRepository)
+                .tasklet(clearPointsTasklet)
+                .transactionManager(transactionManager)
+                .allowStartIfComplete(true)
+                .build();
+    }
+
+    @Bean
+    Step earnPointsStep(
+            JobRepository jobRepository,
+            PlatformTransactionManager transactionManager,
+            ItemStreamReader<Order> orderReader,
+            PointRepository pointRepository,
+            @Value("${point.chunk-size:100}") int chunkSize) {
+        return new StepBuilder("earnPointsStep", jobRepository)
+                .<Order, Point>chunk(chunkSize)
+                .transactionManager(transactionManager)
+                .reader(orderReader)
+                .processor(Point::of)
+                .writer(chunk -> pointRepository.saveAll(chunk.getItems()))
+                .allowStartIfComplete(true)
+                .build();
+    }
+
+    @Bean
+    @StepScope
+    Tasklet verifyOrdersTasklet(
+            PointRepository pointRepository, @Value("#{jobParameters['orderDate']}") LocalDate orderDate) {
+        return (contribution, chunkContext) -> {
+            if (pointRepository.countOrders(orderDate) == 0) {
+                throw new IllegalStateException("적립할 주문이 없습니다: 주문일 " + orderDate);
+            }
+            return RepeatStatus.FINISHED;
+        };
+    }
+
+    @Bean
+    @StepScope
+    Tasklet clearPointsTasklet(
+            PointRepository pointRepository, @Value("#{jobParameters['orderDate']}") LocalDate orderDate) {
+        return (contribution, chunkContext) -> {
+            contribution.incrementWriteCount(pointRepository.deleteByOrderDate(orderDate));
+            return RepeatStatus.FINISHED;
+        };
+    }
+}
+```
+
+**덧붙임** `src/main/resources/schema.sql` (파일이 없으면 만듭니다)
+
+```sql
+create table if not exists orders (
+    order_id   varchar(64) primary key,
+    amount     bigint      not null,
+    ordered_on date        not null
+);
+
+create table if not exists order_points (
+    order_id   varchar(64) primary key,
+    ordered_on date        not null,
+    points     bigint      not null
+);
+```
+
+**덧붙임** `src/main/resources/data.sql` (파일이 없으면 만듭니다. 로컬에서 쓰는 예시 데이터입니다)
+
+```sql
+merge into orders t
+using (values
+    ('O001', 10000, date '2026-04-01'),
+    ('O002', 25000, date '2026-04-01')
+) as s (order_id, amount, ordered_on)
+on t.order_id = s.order_id
+when not matched then
+    insert (order_id, amount, ordered_on)
+    values (s.order_id, s.amount, s.ordered_on);
+```
+
+**새 파일** `src/test/java/com/example/batch/point/job/PointJobTest.java`
+
+```java
+package com.example.batch.point.job;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.job.Job;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.job.parameters.JobParameters;
+import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.batch.core.step.ListableStepLocator;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+@SpringBootTest(properties = {
+    "spring.datasource.url=jdbc:h2:mem:point-job",
+    "batch.job-repository.datasource.url=jdbc:h2:mem:point-job-repository",
+    "point.chunk-size=1"
+})
+class PointJobTest {
+
+    @Autowired
+    private Job pointJob;
+
+    @Autowired
+    private JobOperator jobOperator;
+
+    @Autowired
+    private JdbcClient jdbcClient;
+
+    @Test
+    void restartsWithoutGapOrDuplicate() throws Exception {
+        jdbcClient.sql("insert into order_points values ('O002', date '2026-01-01', 1)").update();
+        JobParameters parameters = new JobParametersBuilder()
+                .addString("orderDate", "2026-04-01")
+                .toJobParameters();
+        JobExecution failed = jobOperator.start(pointJob, parameters);
+        assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+        assertThat(savedIds()).containsExactly("O001");
+        jdbcClient.sql("delete from order_points where ordered_on = date '2026-01-01'").update();
+
+        JobExecution restarted = jobOperator.start(pointJob, parameters);
+
+        assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(savedIds()).containsExactly("O001", "O002");
+    }
+
+    @Test
+    void everyStepRunsAgainOnRestart() {
+        ListableStepLocator steps = (ListableStepLocator) pointJob;
+
+        assertThat(steps.getStepNames())
+                .isNotEmpty()
+                .allSatisfy(name -> assertThat(steps.getStep(name).isAllowStartIfComplete()).isTrue());
+    }
+
+    private List<String> savedIds() {
+        return jdbcClient.sql("select order_id from order_points where ordered_on = date '2026-04-01' order by order_id")
+                .query(String.class)
+                .list();
+    }
+}
+```
+
+빌드하고 실행합니다. `status: [COMPLETED]` 로그가 나오면 성공입니다. 새 테이블은 이미 만든 로컬 DB에도 생깁니다. 이미 있는 테이블의 컬럼을 바꿨을 때만 `data` 폴더를 지웁니다.
+
+```bash
+./gradlew build
+java -jar build/libs/spring-boot-batch-skeleton.jar --spring.batch.job.name=pointJob orderDate=2026-04-01
+```
+
+#### 스모크 테스트 바꾸기
+
+정산을 지웠으면 `scripts/smoke-test.sh` 위쪽의 네 변수를 새 잡의 값으로 바꿉니다. 정산을 남겼으면 바꾸지 않아도 됩니다. 아래 명령은 `pointJob`의 값으로 바꿉니다.
+
+```bash
+perl -0pi -e 's/^job_name=.*$/job_name=pointJob/m;
+  s/^success_parameter=.*$/success_parameter=orderDate=2026-04-01/m;
+  s/^failure_parameter=.*$/failure_parameter=orderDate=2026-01-01/m;
+  s/^fix_failure_sql="[^"]*"/fix_failure_sql="insert into orders values (\x27SMOKE\x27, 10000, date \x272026-01-01\x27)"/m' scripts/smoke-test.sh
+scripts/smoke-test.sh
+```
+
+| 변수 | 값의 조건 |
+|---|---|
+| `job_name` | 필수 파라미터를 검사하는 잡 이름 |
+| `success_parameter` | `data.sql`의 데이터로 `COMPLETED`가 되는 파라미터 |
+| `failure_parameter` | 입력이 없어 `FAILED`가 되는 파라미터 |
+| `fix_failure_sql` | 실패한 실행이 재시작에 성공하도록 업무 DB에 입력을 넣는 SQL |
+
+### 6. 문서와 에이전트 지침 고치기
+
+빌드와 실행에는 영향이 없지만, 남겨 두면 문서가 코드와 달라집니다.
+
+- `README.md`를 자기 프로젝트 설명으로 바꿉니다. 정산을 지웠으면 `settlementJob` 절과 정산 언급을 지웁니다.
+- `docs/architecture.md`의 패키지 구조, DB 표, Step 표를 새 도메인으로 바꿉니다. 정산을 지웠으면 `settlement.md` 링크도 지웁니다.
+- `AGENTS.md`의 `settlement` 예시와 `SettlementJobTest`를 새 도메인의 이름으로 바꿉니다.
 
 ## 빌드와 테스트
 
@@ -180,7 +639,21 @@ java -cp "build/h2/*" org.h2.tools.Shell -url jdbc:h2:file:./data/job-repository
 - 로컬 DB 파일 하나는 한 번에 한 프로세스만 열 수 있습니다.
 - 애플리케이션을 시작할 때마다 업무 DB에 `schema.sql`과 `data.sql`을 실행합니다. 없는 테이블과 예시 행만 만듭니다. 이미 있는 테이블과 행은 고치지 않아요. 스키마를 바꿨으면 `data` 폴더를 지웁니다.
 
-운영에서는 `application.yml`의 로컬용 값을 덮어씁니다. 예를 들어 환경 변수를 씁니다.
+## 운영 DB로 바꾸기
+
+아래는 PostgreSQL의 예입니다. H2 의존성은 테스트와 로컬 실행이 쓰므로 남깁니다.
+
+1. JDBC 드라이버를 추가합니다. `build.gradle`의 `dependencies`에 `runtimeOnly 'org.postgresql:postgresql'`을 넣습니다. 버전은 Spring Boot BOM이 정합니다.
+2. 메타 DB에 메타 테이블을 만듭니다. 스크립트는 `spring-batch-core` jar의 `org/springframework/batch/core/schema-postgresql.sql`입니다. 다른 DB는 `schema-<db>.sql`을 씁니다.
+
+   ```bash
+   ./gradlew build
+   unzip -oj build/libs/spring-boot-batch-skeleton.jar 'BOOT-INF/lib/spring-batch-core-*.jar' -d build/batch
+   unzip -p build/batch/spring-batch-core-*.jar org/springframework/batch/core/schema-postgresql.sql > build/schema-postgresql.sql
+   ```
+
+3. 업무 DB에 업무 테이블을 만듭니다. `schema.sql`을 운영 DB의 문법에 맞춰 적용합니다. `data.sql`은 예시 데이터라서 넣지 않습니다.
+4. 접속 정보와 초기화 설정을 환경 변수로 덮어씁니다.
 
 | 환경 변수 | 값 |
 |---|---|
@@ -189,6 +662,37 @@ java -cp "build/h2/*" org.h2.tools.Shell -url jdbc:h2:file:./data/job-repository
 | `SPRING_BATCH_JDBC_INITIALIZESCHEMA` | `never`. 메타 테이블은 미리 만듭니다 |
 | `SPRING_SQL_INIT_MODE` | `never`. 업무 테이블은 미리 만듭니다 |
 
-`SPRING_SQL_INIT_MODE`를 빠뜨리면 운영 업무 DB에 `schema.sql`과 `data.sql`의 예시 데이터를 넣으려고 시도합니다.
+> [!WARNING]
+> `SPRING_SQL_INIT_MODE=never`를 빠뜨리지 마세요. 빠뜨리면 운영 업무 DB에 `schema.sql`과 `data.sql`의 예시 데이터를 넣으려고 시도합니다.
 
-H2가 아닌 DB를 쓰면 JDBC 드라이버 의존성을 추가해야 합니다.
+## AI 코딩 에이전트
+
+[AGENTS.md](AGENTS.md)에 에이전트가 따르는 저장소 규칙이 있습니다. `CLAUDE.md`는 `AGENTS.md`를 가져옵니다.
+
+| 훅 시점 | 스크립트 | 하는 일 |
+|---|---|---|
+| `src` 아래 Java 파일을 Write, Edit로 고친 뒤 | `scripts/check-java.sh` | import 규칙, 컴파일, `ArchitectureTest` |
+| 작업을 끝내기 전 | `scripts/run-tests.sh` | import 규칙, 전체 테스트 |
+
+- Claude Code는 `.claude/settings.json`의 훅으로 두 스크립트를 실행합니다. 다른 도구를 쓰면 직접 실행합니다.
+- `check-java.sh`는 `jq`가 필요합니다. `jq`가 없으면 수정 시 검사가 실행되지 않고 메시지만 남습니다.
+- `scripts/`, `.claude/`, `build.gradle` 같은 검사 파일을 바꾸는 PR에는 CI가 경고를 남깁니다. 정산을 지우는 PR도 `build.gradle`과 `scripts/smoke-test.sh`를 바꾸므로 경고가 생깁니다.
+
+## spring-batch-skeleton과의 차이
+
+[spring-batch-skeleton](https://github.com/seokrae-labs/spring-batch-skeleton)은 같은 조직의 멀티 모듈 템플릿입니다. 아래 표의 오른쪽 열은 그 저장소 README의 설명입니다(2026-12-24 확인).
+
+| 항목 | 이 저장소 | spring-batch-skeleton |
+|---|---|---|
+| 빌드 단위 | Gradle 모듈 하나, 도메인별 패키지 | `batch-core`, `batch-db-*`, `batch-job-*`, `batch-launcher-*` 모듈 |
+| 의존 방향 검사 | `ArchitectureTest`, `check-imports.sh` | Gradle 빌드 설정(`buildSrc`)이 모듈 이름과 의존 방향을 검사 |
+| Spring Boot | 애플리케이션 전체 | `batch-launcher-*`에만 |
+| 실행 방법 | 실행 jar 하나 | 실행 jar, 또는 잡 그룹별 `CommandLineJobOperator` |
+| 로컬 DB | H2 파일 DB. 잡 이력이 남습니다 | H2 메모리 DB가 기본. 프로세스가 끝나면 사라집니다 |
+| `recover` 성공의 종료 코드 | `0` | `1` (`CommandLineJobOperator`) |
+
+고르는 기준은 다음과 같습니다.
+
+- 도메인 하나나 몇 개로 시작하고, 파일 수가 적은 구조를 원하면 이 저장소를 씁니다.
+- 잡 그룹 사이의 의존을 모듈 경계로 막아야 하면 spring-batch-skeleton을 씁니다.
+- 업무 DB가 여러 개이거나, 잡 그룹마다 따로 실행해야 해도 spring-batch-skeleton을 씁니다.
