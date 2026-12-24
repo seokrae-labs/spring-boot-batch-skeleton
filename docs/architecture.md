@@ -103,6 +103,17 @@ settlement.job ──────────────▶ settlement.domain �
 - 다른 스레드의 로그.
 - `JobStep`으로 안쪽 잡을 실행한 뒤의 바깥 잡 로그. 안쪽 잡이 끝날 때 값을 지웁니다.
 
+## 종료
+
+SIGTERM을 받으면 `RunningJobStopper`가 DB 커넥션 풀이 닫히기 전에 잡을 멈춥니다. 사용법과 대기 한도는 [README](../README.md#sigterm으로-종료하기)에 있습니다.
+
+- `shared.batch`가 `AbstractJob`을 상속한 모든 잡 빈에 `RunningJobStopper`를 등록합니다.
+- `JobOperator`의 호출도 추적합니다. 메타 DB에 실행을 만들고 잡을 시작하기 전에 SIGTERM을 받아도, 호출이 끝날 때까지 기다립니다. 종료를 시작한 뒤의 호출은 거절합니다.
+- 종료 스레드는 실행 중인 Step에 중지 표시(`setTerminateOnly`)만 합니다. 상태는 잡을 실행하던 스레드가 저장합니다.
+- `JobOperator.stop`은 쓰지 않습니다. 이 메서드는 잡이 끝나기 전에 메타 DB에 `STOPPED`를 저장합니다. 그러면 처리 중인 잡과 다시 시작한 잡이 겹칠 수 있습니다.
+- Tasklet은 호출 한 번이 끝나야 멈춥니다. 오래 걸리는 Tasklet은 일을 나눠 `RepeatStatus.CONTINUABLE`을 돌려줍니다.
+- H2는 JVM이 종료될 때 DB를 스스로 닫습니다. 잡이 상태를 저장하기 전에 닫히지 않도록 로컬 DB의 URL에 `DB_CLOSE_ON_EXIT=FALSE`를 지정합니다.
+
 ## 빌드 단위
 
 Gradle 모듈은 하나입니다. 모든 잡이 실행 jar 하나에 들어갑니다. 도메인이 하나인 시작 단계에는 멀티 모듈의 파일 수가 부담이라서 고르지 않았습니다. 멀티 모듈이 필요하면 [spring-batch-skeleton](https://github.com/seokrae-labs/spring-batch-skeleton)을 사용하세요.
