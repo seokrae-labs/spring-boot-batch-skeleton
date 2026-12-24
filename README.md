@@ -121,7 +121,8 @@ rm -rf reports data
 - 업무 DB에 쓰는 Step은 `.transactionManager(...)`를 지정합니다.
 - 다시 실행하면 대상 범위의 결과를 지우고 처음부터 씁니다. 지우기 전에 입력을 검증합니다.
 - 리더는 `saveState(false)`, 모든 Step은 `allowStartIfComplete(true)`를 지정합니다.
-- 새 잡에는 재시작 테스트를 둡니다.
+- 새 잡에는 재시작 테스트를 `<도메인>.job`에 둡니다.
+- 도메인의 클래스는 위 표의 세 패키지나 그 하위 패키지에 둡니다. 다른 패키지에 두면 검사가 실패합니다.
 - 클래스 이름과 빈 이름은 모든 도메인에서 겹치지 않게 짓습니다.
 
 **새 파일** `src/main/java/com/example/batch/point/domain/Order.java`
@@ -677,6 +678,7 @@ java -cp "build/h2/*" org.h2.tools.Shell -url jdbc:h2:file:./data/job-repository
 - Claude Code는 `.claude/settings.json`의 훅으로 두 스크립트를 실행합니다. 다른 도구를 쓰면 직접 실행합니다.
 - `check-java.sh`는 `jq`가 필요합니다. `jq`가 없으면 수정 시 검사가 실행되지 않고 메시지만 남습니다.
 - `scripts/`, `.claude/`, `build.gradle` 같은 검사 파일을 바꾸는 PR에는 CI가 경고를 남깁니다. 정산을 지우는 PR도 `build.gradle`과 `scripts/smoke-test.sh`를 바꾸므로 경고가 생깁니다.
+- `BatchApplicationTest`와 `src/test/java`의 `job` 패키지를 바꾸는 PR에도 경고가 생깁니다. 새 잡의 테스트를 추가하는 PR도 같습니다.
 
 ## spring-batch-skeleton과의 차이
 

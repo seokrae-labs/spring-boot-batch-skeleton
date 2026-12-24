@@ -23,6 +23,8 @@ com.example.batch
 | `settlement.infrastructure` | `domain` 인터페이스의 구현, SQL, JSON 형식 | 업무 규칙, Step 구성 |
 | `shared.batch` | 메타 DB 설정, 실행과 복구 | 특정 도메인의 업무 규칙 |
 
+도메인의 클래스는 `domain`, `job`, `infrastructure`나 그 하위 패키지에만 둡니다. 의존 규칙은 세 패키지에만 적용되기 때문입니다. 다른 패키지를 허용하면, 그 패키지로 의존 규칙을 피할 수 있어요.
+
 ## 의존 방향
 
 ```
@@ -37,7 +39,7 @@ settlement.job ──────────────▶ settlement.domain �
 
 `job`은 `infrastructure`의 구현을 직접 참조하지 않습니다. `domain`의 인터페이스나 Spring의 타입으로 주입받아요.
 
-모듈이 하나라서 컴파일러는 패키지 경계를 막지 못합니다. 대신 ArchUnit 테스트인 `ArchitectureTest`가 위 규칙을 검사합니다.
+모듈이 하나라서 컴파일러는 패키지 경계를 막지 못합니다. 대신 ArchUnit 테스트인 `ArchitectureTest`가 위 규칙과 클래스를 두는 패키지를 검사합니다.
 
 ## DB 분리
 

@@ -22,6 +22,13 @@ class ArchitectureTest {
     private static final String SHARED = ROOT + ".shared..";
 
     @ArchTest
+    static final ArchRule domainClassesResideInKnownLayers = classes()
+            .that().resideInAPackage(ROOT + ".*..")
+            .and().resideOutsideOfPackage(SHARED)
+            .should().resideInAnyPackage(DOMAIN, JOB, INFRASTRUCTURE)
+            .allowEmptyShould(true);
+
+    @ArchTest
     static final ArchRule domainDependsOnlyOnJavaAndDomain = classes()
             .that().resideInAPackage(DOMAIN)
             .should().onlyDependOnClassesThat().resideInAnyPackage("java..", DOMAIN)
