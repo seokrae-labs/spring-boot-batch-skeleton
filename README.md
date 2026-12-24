@@ -450,10 +450,9 @@ class PointJobTest {
 }
 ```
 
-빌드하고 실행합니다. `status: [COMPLETED]` 로그가 나오면 성공입니다. 이미 만든 로컬 DB에는 바뀐 스키마가 반영되지 않으므로 `data` 폴더를 지웁니다.
+빌드하고 실행합니다. `status: [COMPLETED]` 로그가 나오면 성공입니다. 새 테이블은 이미 만든 로컬 DB에도 생깁니다. 이미 있는 테이블의 컬럼을 바꿨을 때만 `data` 폴더를 지웁니다.
 
 ```bash
-rm -rf data
 ./gradlew build
 java -jar build/libs/spring-boot-batch-skeleton.jar --spring.batch.job.name=pointJob orderDate=2026-04-01
 ```
