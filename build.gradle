@@ -19,9 +19,12 @@ dependencies {
     implementation libs.spring.boot.starter.batch.jdbc
     implementation libs.jackson.databind
     runtimeOnly libs.h2
+    runtimeOnly libs.postgresql
 
     testImplementation libs.spring.boot.starter.batch.jdbc.test
     testImplementation libs.archunit.junit6
+    testImplementation libs.testcontainers.junit.jupiter
+    testImplementation libs.testcontainers.postgresql
     testRuntimeOnly libs.junit.platform.launcher
 }
 
@@ -34,6 +37,7 @@ tasks.named('test') {
     inputs.files(fileTree('docs')).withPathSensitivity(PathSensitivity.RELATIVE)
     useJUnitPlatform()
     testLogging {
+        events 'failed', 'skipped'
         exceptionFormat = 'full'
     }
 }

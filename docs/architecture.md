@@ -89,6 +89,13 @@ settlement.job ──────────────▶ settlement.domain �
 
 모든 Step에 `allowStartIfComplete(true)`를 지정합니다. Spring Batch는 재시작할 때 완료한 Step을 건너뛰어요. 삭제만 다시 실행하고 저장을 건너뛰면 정산이 비게 됩니다. `SettlementJobTest`가 빠진 Step을 찾습니다.
 
+### 리더의 메모리
+
+PostgreSQL 드라이버는 `fetchSize`를 지정하지 않으면 조회 결과를 모두 메모리에 올립니다. 거래가 많은 날에는 힙이 부족해져요. 그래서 `transactionReader`는 `fetchSize`를 지정해 1,000건씩 읽습니다.
+
+- 드라이버가 나눠 읽으려면 읽기 연결의 auto-commit도 꺼져 있어야 합니다. `JdbcCursorItemReaderBuilder`가 기본으로 끕니다.
+- `SettlementJobPostgresqlTest`는 첫 거래를 읽은 뒤 DB 연결을 끊습니다. 남은 거래를 끝까지 읽을 수 있으면, 이미 모두 메모리에 올린 것이므로 실패합니다.
+
 ### 같은 범위의 동시 실행
 
 Spring Batch는 파라미터가 모두 같은 실행만 막습니다. `run=2`를 덧붙이면 같은 매출일의 잡 두 개가 함께 지우고 쓸 수 있어요. `OverlappingRunGuard`가 이 실행을 첫 Step 전에 실패시킵니다.

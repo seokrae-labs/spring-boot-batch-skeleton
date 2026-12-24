@@ -46,6 +46,7 @@
 - 지우기 전에 입력을 먼저 검증합니다. 입력이 없으면 실패하고 기존 결과를 남깁니다.
 - 잡에 `.listener(new OverlappingRunGuard(jobRepository, "<대상 파라미터>"))`를 등록합니다. 대상 파라미터는 지우고 다시 쓸 범위를 정하는 잡 파라미터입니다. 빠뜨리면 같은 범위의 실행 두 개가 동시에 돌 수 있습니다.
 - 리더는 `saveState(false)`를 지정합니다.
+- 리더는 `fetchSize`를 지정합니다. 빠뜨리면 PostgreSQL에서 조회 결과를 모두 메모리에 올립니다. H2 테스트는 이 문제를 찾지 못합니다. `SettlementJobPostgresqlTest`가 예시입니다.
 - 모든 Step에 `allowStartIfComplete(true)`를 지정합니다. 빠뜨리면 재시작이 완료한 Step을 건너뜁니다.
 - 새 잡에는 재시작 테스트를 `<도메인>.job`에 둡니다. `SettlementJobTest`가 예시입니다.
 
@@ -68,6 +69,7 @@
 | PR | CI | 빌드, smoke test, import 규칙, 훅 테스트, ShellCheck, 검사 파일 변경 경고 |
 
 - Claude Code는 [.claude/settings.json](.claude/settings.json)의 훅으로 위 스크립트를 실행합니다. 다른 도구를 쓰면 직접 실행합니다.
+- PostgreSQL 테스트는 Docker가 필요합니다. Docker가 없으면 건너뛰므로, 출력에 `SKIPPED`가 있으면 그 사실을 보고합니다.
 - 셸 명령으로 고친 파일에는 수정 시 검사가 실행되지 않습니다. 끝낼 때 검사가 확인합니다.
 - `check-java.sh`는 `jq`가 필요합니다.
 - `scripts/check-imports.sh`는 `ArchitectureTest`를 보완합니다. `ArchitectureTest`는 `domain`의 `java.sql` 참조를 허용합니다. 컴파일할 때 값으로 바뀌는 상수 참조도 찾지 못해요.
