@@ -1,0 +1,64 @@
+# AGENTS.md
+
+코딩 에이전트가 따르는 저장소 규칙입니다. 설계 이유는 [docs/architecture.md](docs/architecture.md)에 있어요. 작업에 이 규칙을 바꿔야 하면, 코드를 고치기 전에 관리자에게 묻습니다.
+
+## 패키지 규칙
+
+패키지는 도메인으로 먼저 나누고, 도메인 안에서 `domain`, `job`, `infrastructure`로 나눕니다. `settlement`는 예시 도메인입니다.
+
+| 패키지 | 두는 것 | import할 수 없는 것 |
+|---|---|---|
+| `<도메인>.domain` | 업무 규칙, 저장소 인터페이스 | `java.sql`, 그리고 `java.*`와 `domain` 패키지가 아닌 모든 것 |
+| `<도메인>.job` | Job과 Step, 트랜잭션 경계 | `infrastructure` |
+| `<도메인>.infrastructure` | `domain` 인터페이스의 구현, SQL, 파일 형식 | `job` |
+| `shared`, `BatchApplication` | 특정 도메인과 무관한 코드 | 모든 도메인 |
+
+- 도메인끼리는 참조하지 않습니다. 모든 도메인은 `shared`를 참조할 수 있어요.
+- `job`은 `infrastructure`의 구현을 `domain` 인터페이스나 Spring 타입으로 주입받습니다.
+- 검사를 피하려고 import 대신 전체 이름을 쓰지 않습니다.
+
+## DB 분리
+
+메타 DB에는 잡 실행 이력을, 업무 DB에는 업무 데이터를 저장합니다.
+
+- 이름 없이 주입하는 `DataSource`와 `PlatformTransactionManager`는 업무 DB의 것입니다.
+- 메타 DB의 빈은 `@BatchDataSource`, `@BatchTransactionManager`로만 주입합니다.
+- 메타 DB의 빈을 추가하면 `@Bean(defaultCandidate = false)`를 지정합니다.
+- 업무 DB에 쓰는 Step은 `.transactionManager(...)`를 지정합니다. 빠뜨리면 Step이 업무 DB 트랜잭션 없이 실행됩니다. `StepTransactionRules`가 이 Step을 찾습니다.
+- `StepTransactionRules`의 예외 목록에는 DB에 쓰지 않는 Step만 넣습니다.
+
+## 재시작 규칙
+
+두 DB는 한 트랜잭션으로 묶이지 않습니다. 업무 DB를 커밋한 뒤 메타 DB를 커밋하기 전에 프로세스가 종료될 수 있어요. 그래서 업무 DB에 쓰는 잡은 재시작하면 처음부터 다시 씁니다.
+
+- 대상 범위의 기존 결과를 지우고 다시 씁니다.
+- 지우기 전에 입력을 먼저 검증합니다. 입력이 없으면 실패하고 기존 결과를 남깁니다.
+- 리더는 `saveState(false)`를 지정합니다.
+- 모든 Step에 `allowStartIfComplete(true)`를 지정합니다. 빠뜨리면 재시작이 완료한 Step을 건너뜁니다.
+- 새 잡에는 재시작 테스트를 둡니다. `SettlementJobTest`가 예시입니다.
+
+## 실패했을 때 하면 안 되는 일
+
+- `STARTED`로 남은 실행을 메타 DB를 직접 고쳐서 풀지 않습니다. README의 복구 절차를 따릅니다. README에 복구 절차가 없으면, 작업을 멈추고 사람에게 알립니다.
+- `JobInstanceAlreadyCompleteException`을 피하려고 잡 파라미터를 바꾸거나 덧붙이지 않습니다. 메타 데이터도 지우지 않습니다. 다시 실행할지는 사람이 정합니다.
+- 실패를 피하려고 `data` 폴더를 지우지 않습니다. 잡 이력과 업무 데이터가 함께 사라집니다.
+- 건너뛸 예외와 skip 한도를 임의로 정하지 않습니다. 사람에게 묻습니다.
+- 검사나 테스트를 통과시키려고 검사나 테스트를 지우거나 약하게 만들지 않습니다.
+
+## 검사
+
+| 시점 | 스크립트 | 하는 일 |
+|---|---|---|
+| `src` 아래 Java 파일을 Write, Edit로 고친 뒤 | `scripts/check-java.sh` | import 규칙, 컴파일, `ArchitectureTest` |
+| 작업을 끝내기 전 | `scripts/run-tests.sh` | import 규칙, 전체 테스트 |
+| PR | CI | 빌드, smoke test, import 규칙, 훅 테스트, ShellCheck, 검사 파일 변경 경고 |
+
+- Claude Code는 [.claude/settings.json](.claude/settings.json)의 훅으로 위 스크립트를 실행합니다. 다른 도구를 쓰면 직접 실행합니다.
+- 셸 명령으로 고친 파일에는 수정 시 검사가 실행되지 않습니다. 끝낼 때 검사가 확인합니다.
+- `check-java.sh`는 `jq`가 필요합니다.
+- `scripts/check-imports.sh`는 `ArchitectureTest`를 보완합니다. `ArchitectureTest`는 `domain`의 `java.sql` 참조를 허용합니다. 컴파일할 때 값으로 바뀌는 상수 참조도 찾지 못해요.
+- `check-imports.sh`는 import 문만 읽습니다. 전체 이름으로 참조한 상수는 두 검사 모두 찾지 못합니다.
+- 패키지 규칙을 바꾸면 `ArchitectureTest`, `check-imports.sh`, `docs/architecture.md`를 함께 바꿉니다.
+- 검사를 바꾸면 `scripts/test-hooks.sh`를 실행합니다.
+
+검사를 정하는 파일은 `scripts/`, `.claude/`, `.github/workflows/`, `AGENTS.md`, `CLAUDE.md`, `build.gradle`, `settings.gradle`, `.gitattributes`, `ArchitectureTest`, `StepTransactionRules`입니다. 실패하는 검사를 통과시키려고 이 파일을 고치지 않습니다. 올바른 변경을 규칙이 막으면, 멈추고 관리자에게 묻습니다. CI는 이 파일을 바꾸는 PR에 경고를 남깁니다.
