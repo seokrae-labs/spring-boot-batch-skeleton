@@ -115,6 +115,8 @@ run_sql job-repository "
 
 expect_exit 1 "JobExecutionAlreadyRunningException" "rejects a start while the execution is left STARTED" \
   "$job" "$failure_parameter"
+expect_exit 5 "has not ended in job execution [$stuck_id]" "rejects an overlapping run with another parameter" \
+  "$job" "$failure_parameter" run=2
 expect_exit 0 "STARTED -> FAILED" "recovers a stuck execution" \
   recover "$stuck_id"
 run_sql business "$fix_failure_sql"

@@ -44,6 +44,7 @@
 
 - 대상 범위의 기존 결과를 지우고 다시 씁니다.
 - 지우기 전에 입력을 먼저 검증합니다. 입력이 없으면 실패하고 기존 결과를 남깁니다.
+- 잡에 `.listener(new OverlappingRunGuard(jobRepository, "<대상 파라미터>"))`를 등록합니다. 대상 파라미터는 지우고 다시 쓸 범위를 정하는 잡 파라미터입니다. 빠뜨리면 같은 범위의 실행 두 개가 동시에 돌 수 있습니다.
 - 리더는 `saveState(false)`를 지정합니다.
 - 모든 Step에 `allowStartIfComplete(true)`를 지정합니다. 빠뜨리면 재시작이 완료한 Step을 건너뜁니다.
 - 새 잡에는 재시작 테스트를 `<도메인>.job`에 둡니다. `SettlementJobTest`가 예시입니다.
