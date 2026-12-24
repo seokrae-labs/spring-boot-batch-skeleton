@@ -60,7 +60,8 @@ settlement.job ──────────────▶ settlement.domain �
 
 - 메타 DB의 빈에는 `@Bean(defaultCandidate = false)`를 지정합니다. 이름 없는 주입에서 메타 DB를 빼기 위해서입니다.
 - 업무 DB에 접근하는 Step은 업무 DB의 트랜잭션 관리자를 지정합니다. `StepTransactionRules` 테스트가 빠진 Step을 찾습니다.
-- 운영 메타 DB에는 메타 테이블을 미리 만듭니다. `spring.batch.jdbc.initialize-schema`의 기본값은 내장 DB에서만 스키마를 만듭니다.
+- 운영 메타 DB에는 메타 테이블을 미리 만듭니다. 애플리케이션은 내장 DB에서만 스키마를 만듭니다. Spring Boot의 기본값입니다.
+- 로컬의 H2 파일 DB는 내장 DB로 판정되지 않습니다. 그래서 `local` 프로필(`application-local.yml`)이 메타 DB와 업무 DB의 초기화를 켭니다.
 
 ### 분리의 대가와 대응
 
