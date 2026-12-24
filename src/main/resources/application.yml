@@ -4,11 +4,7 @@ spring:
     username: sa
   sql:
     init:
-      mode: always
       encoding: UTF-8
-  batch:
-    jdbc:
-      initialize-schema: always
 
 logging:
   pattern:

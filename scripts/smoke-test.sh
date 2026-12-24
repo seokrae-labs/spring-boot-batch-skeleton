@@ -39,6 +39,10 @@ expect_exit() {
 
 job=--spring.batch.job.name=$job_name
 
+expect_exit 1 'Table "BATCH_JOB_INSTANCE" not found' "creates no tables without the local profile" \
+  "$job" "$success_parameter"
+export SPRING_PROFILES_ACTIVE=local
+
 expect_exit 1 "spring.batch.job.name is required" "rejects a missing job name" \
   "$success_parameter"
 expect_exit 1 "No job found with name 'unknownJob'" "rejects an unknown job name" \

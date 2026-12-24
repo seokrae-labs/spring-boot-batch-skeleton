@@ -25,10 +25,10 @@ Spring Boot 4 + Spring Batch 6 single-module batch template with domain packages
 git clone https://github.com/seokrae-labs/spring-boot-batch-skeleton.git
 cd spring-boot-batch-skeleton
 ./gradlew build
-java -jar build/libs/spring-boot-batch-skeleton.jar --spring.batch.job.name=settlementJob soldDate=2026-04-01
+java -jar build/libs/spring-boot-batch-skeleton.jar --spring.profiles.active=local --spring.batch.job.name=settlementJob soldDate=2026-04-01
 ```
 
-`status: [COMPLETED]` 로그가 나오고 `reports/2026-04-01/`에 파일이 생기면 성공입니다. 같은 명령을 다시 실행하면 Spring Batch가 완료한 실행이라서 거절합니다.
+`status: [COMPLETED]` 로그가 나오고 `reports/2026-04-01/`에 파일이 생기면 성공입니다. `local` 프로필은 로컬 DB에 테이블과 예시 데이터를 만듭니다. 같은 명령을 다시 실행하면 Spring Batch가 완료한 실행이라서 거절합니다.
 
 ## 템플릿으로 시작하기
 
@@ -455,7 +455,7 @@ class PointJobTest {
 
 ```bash
 ./gradlew build
-java -jar build/libs/spring-boot-batch-skeleton.jar --spring.batch.job.name=pointJob orderDate=2026-04-01
+java -jar build/libs/spring-boot-batch-skeleton.jar --spring.profiles.active=local --spring.batch.job.name=pointJob orderDate=2026-04-01
 ```
 
 #### 스모크 테스트 바꾸기
@@ -522,13 +522,13 @@ scripts/smoke-test.sh
 
 ```bash
 ./gradlew build
-java -jar build/libs/spring-boot-batch-skeleton.jar --spring.batch.job.name=settlementJob soldDate=2026-04-01
+java -jar build/libs/spring-boot-batch-skeleton.jar --spring.profiles.active=local --spring.batch.job.name=settlementJob soldDate=2026-04-01
 ```
 
 Gradle로 바로 실행할 수도 있습니다.
 
 ```bash
-./gradlew bootRun --args='--spring.batch.job.name=settlementJob soldDate=2026-04-01'
+./gradlew bootRun --args='--spring.profiles.active=local --spring.batch.job.name=settlementJob soldDate=2026-04-01'
 ```
 
 실행이 끝나면 가맹점마다 정산리포트 JSON 파일이 생깁니다.
@@ -637,8 +637,9 @@ java -cp "build/h2/*" org.h2.tools.Shell -url jdbc:h2:file:./data/job-repository
 
 - 파일은 애플리케이션이 DB에 처음 접속할 때 생깁니다. 처음부터 다시 시작하려면 `data` 폴더를 지웁니다.
 - 경로는 실행한 폴더를 기준으로 합니다. 다른 폴더에서 실행하면 다른 DB를 씁니다.
+- `local` 프로필 없이 시작하면 테이블을 만들지 않습니다. 테이블이 없는 로컬 DB에서는 `Table "BATCH_JOB_INSTANCE" not found`로 실패합니다.
 - 로컬 DB 파일 하나는 한 번에 한 프로세스만 열 수 있습니다.
-- 애플리케이션을 시작할 때마다 업무 DB에 `schema.sql`과 `data.sql`을 실행합니다. 없는 테이블과 예시 행만 만듭니다. 이미 있는 테이블과 행은 고치지 않아요. 스키마를 바꿨으면 `data` 폴더를 지웁니다.
+- `local` 프로필로 시작할 때마다 메타 DB에 메타 테이블을 만들고, 업무 DB에 `schema.sql`과 `data.sql`을 실행합니다. 없는 테이블과 예시 행만 만듭니다. 이미 있는 테이블과 행은 고치지 않아요. 스키마를 바꿨으면 `data` 폴더를 지웁니다.
 
 ## 운영 DB로 바꾸기
 
@@ -654,17 +655,15 @@ java -cp "build/h2/*" org.h2.tools.Shell -url jdbc:h2:file:./data/job-repository
    ```
 
 3. 업무 DB에 업무 테이블을 만듭니다. `schema.sql`을 운영 DB의 문법에 맞춰 적용합니다. `data.sql`은 예시 데이터라서 넣지 않습니다.
-4. 접속 정보와 초기화 설정을 환경 변수로 덮어씁니다.
+4. 접속 정보를 환경 변수로 덮어씁니다.
 
 | 환경 변수 | 값 |
 |---|---|
 | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` | 업무 DB 접속 정보 |
 | `BATCH_JOBREPOSITORY_DATASOURCE_URL`, `BATCH_JOBREPOSITORY_DATASOURCE_USERNAME`, `BATCH_JOBREPOSITORY_DATASOURCE_PASSWORD` | 메타 DB 접속 정보 |
-| `SPRING_BATCH_JDBC_INITIALIZESCHEMA` | `never`. 메타 테이블은 미리 만듭니다 |
-| `SPRING_SQL_INIT_MODE` | `never`. 업무 테이블은 미리 만듭니다 |
 
 > [!WARNING]
-> `SPRING_SQL_INIT_MODE=never`를 빠뜨리지 마세요. 빠뜨리면 운영 업무 DB에 `schema.sql`과 `data.sql`의 예시 데이터를 넣으려고 시도합니다.
+> 운영에서 `local` 프로필을 켜지 마세요. 켜면 운영 업무 DB에 `schema.sql`과 `data.sql`의 예시 데이터를 넣으려고 시도합니다.
 
 ## AI 코딩 에이전트
 
