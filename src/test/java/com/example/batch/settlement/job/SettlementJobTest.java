@@ -28,10 +28,15 @@ import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.parameters.InvalidJobParametersException;
 import org.springframework.batch.core.job.parameters.JobParameters;
 import org.springframework.batch.core.job.parameters.JobParametersBuilder;
+import org.springframework.batch.core.launch.JobExecutionAlreadyRunningException;
 import org.springframework.batch.core.launch.JobOperator;
+import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.ListableStepLocator;
 import org.springframework.batch.core.step.StepExecution;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.batch.jdbc.autoconfigure.BatchDataSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -58,6 +63,13 @@ class SettlementJobTest {
 
     @Autowired
     private JdbcClient jdbcClient;
+
+    @Autowired
+    private JobRepository jobRepository;
+
+    @Autowired
+    @Qualifier("jobExecutionCommandRunner")
+    private ApplicationRunner commandRunner;
 
     @Autowired
     @BatchDataSource
@@ -159,6 +171,26 @@ class SettlementJobTest {
         assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
         assertThat(settledIds()).containsExactly("T001", "T002", "T003", "T004", "T005");
         assertThat(recordedWriteCount(restarted, "clearSettlementsStep")).isEqualTo(2);
+    }
+
+    @Test
+    void recoversExecutionLeftStartedAndSettlesAgainWithoutGapOrDuplicate() throws Exception {
+        conflictingSettlement("T004");
+        JobParameters parameters = parameters();
+        JobExecution killed = run(parameters);
+        leaveStarted(killed);
+        jdbcClient.sql("delete from settlements where sold_date = '2026-01-01'").update();
+        assertThat(settledIds()).containsExactly("T001", "T002");
+        assertThatThrownBy(() -> run(parameters)).isInstanceOf(JobExecutionAlreadyRunningException.class);
+
+        command("recover", killed);
+        command("restart", killed);
+
+        JobExecution restarted = jobRepository.getLastJobExecution(killed.getJobInstance());
+        assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(restarted.getId()).isNotEqualTo(killed.getId());
+        assertThat(settledIds()).containsExactly("T001", "T002", "T003", "T004", "T005");
+        assertThat(readReport("M001.json").at("/summary/total/count").asInt()).isEqualTo(5);
     }
 
     @Test
@@ -276,6 +308,24 @@ class SettlementJobTest {
                 .addString("soldDate", "2026-04-01")
                 .addString("run", UUID.randomUUID().toString())
                 .toJobParameters();
+    }
+
+    private void leaveStarted(JobExecution execution) {
+        JobExecution stored = jobRepository.getJobExecution(execution.getId());
+        for (StepExecution step : stored.getStepExecutions()) {
+            if (step.getStatus() == BatchStatus.FAILED) {
+                step.setStatus(BatchStatus.STARTED);
+                step.setEndTime(null);
+                jobRepository.update(step);
+            }
+        }
+        stored.setStatus(BatchStatus.STARTED);
+        stored.setEndTime(null);
+        jobRepository.update(stored);
+    }
+
+    private void command(String operation, JobExecution execution) throws Exception {
+        commandRunner.run(new DefaultApplicationArguments(operation, String.valueOf(execution.getId())));
     }
 
     private void corruptAfterSaving(String transactionId, String sql) {
