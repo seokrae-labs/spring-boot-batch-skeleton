@@ -1,6 +1,9 @@
 spring:
   datasource:
     url: jdbc:h2:mem:business
+  batch:
+    job:
+      enabled: false
 
 batch:
   job-repository:

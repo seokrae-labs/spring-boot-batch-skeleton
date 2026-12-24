@@ -33,6 +33,7 @@ settlement.job ──────────────▶ settlement.domain �
 2. `job`은 `infrastructure`에 의존하지 않습니다.
 3. `infrastructure`는 `job`에 의존하지 않습니다.
 4. 도메인끼리는 의존하지 않습니다. `shared`는 예외입니다.
+5. `BatchApplication`과 `shared`는 도메인에 의존하지 않습니다. 예시 도메인을 지우고 다른 도메인을 넣을 수 있게 하기 위해서입니다.
 
 `job`은 `infrastructure`의 구현을 직접 참조하지 않습니다. `domain`의 인터페이스나 Spring의 타입으로 주입받아요.
 
@@ -69,7 +70,18 @@ settlement.job ──────────────▶ settlement.domain �
 2. 처음부터 다시 씁니다.
 3. 리더의 진행 위치를 저장하지 않습니다(`saveState(false)`).
 
-재시작하면 하루치를 처음부터 다시 계산합니다. 대신 누락과 중복이 생기지 않습니다. 잡의 Step 순서는 [#7](https://github.com/seokrae-labs/spring-boot-batch-skeleton/issues/7)에 있습니다.
+재시작하면 하루치를 처음부터 다시 계산합니다. 대신 누락과 중복이 생기지 않습니다.
+
+`settlementJob`의 Step 순서는 다음과 같습니다.
+
+| 순서 | Step | 하는 일 |
+|---|---|---|
+| 1 | `verifyTransactionsStep` | 거래가 없으면 실패합니다. 기존 정산은 남습니다 |
+| 2 | `clearSettlementsStep` | 매출일의 정산을 지웁니다. 지운 건수는 `WRITE_COUNT`에 남깁니다 |
+| 3 | `settleTransactionsStep` | 거래 한 건마다 정산 한 건을 저장합니다 |
+| 4 | `verifySettlementsStep` | 거래와 정산의 건수, 거래 금액 합이 다르면 실패합니다 |
+
+모든 Step에 `allowStartIfComplete(true)`를 지정합니다. Spring Batch는 재시작할 때 완료한 Step을 건너뛰어요. 삭제만 다시 실행하고 저장을 건너뛰면 정산이 비게 됩니다. `SettlementJobTest`가 빠진 Step을 찾습니다.
 
 ## 빌드 단위
 
