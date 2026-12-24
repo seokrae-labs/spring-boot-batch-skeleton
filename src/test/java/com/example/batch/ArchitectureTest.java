@@ -1,6 +1,7 @@
 package com.example.batch;
 
 import static com.tngtech.archunit.base.DescribedPredicate.alwaysTrue;
+import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -45,4 +46,9 @@ class ArchitectureTest {
             .ignoreDependency(resideInAPackage(SHARED), alwaysTrue())
             .ignoreDependency(alwaysTrue(), resideInAPackage(SHARED))
             .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule applicationAndSharedDoNotDependOnDomains = noClasses()
+            .that().resideInAnyPackage(ROOT, SHARED)
+            .should().dependOnClassesThat(resideInAPackage(ROOT + ".*..").and(not(resideInAPackage(SHARED))));
 }
