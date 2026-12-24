@@ -1,0 +1,76 @@
+# 아키텍처
+
+이 문서는 템플릿의 목표 구조입니다. 코드는 [#2](https://github.com/seokrae-labs/spring-boot-batch-skeleton/issues/2)부터 [#8](https://github.com/seokrae-labs/spring-boot-batch-skeleton/issues/8)까지의 이슈에서 만듭니다. 용어와 계산 규칙은 [settlement.md](settlement.md)에 있어요.
+
+## 패키지 구조
+
+패키지는 도메인으로 먼저 나누고, 도메인 안에서 계층으로 나눕니다. 지금 도메인은 `settlement` 하나입니다.
+
+```
+com.example.batch
+├── BatchApplication
+├── settlement/
+│   ├── domain/          순수 Java. 업무 규칙, 저장소 인터페이스
+│   ├── job/             Job, Step, 트랜잭션 경계 (application 계층 역할)
+│   └── infrastructure/  DB, 파일
+└── shared/batch/        메타 DB 설정, 실행과 복구
+```
+
+| 패키지 | 두는 것 | 두지 않는 것 |
+|---|---|---|
+| `settlement.domain` | 계산 규칙, 애그리거트, 저장소 인터페이스 | Spring, JDBC, Jackson 타입과 애너테이션 |
+| `settlement.job` | Job과 Step 구성, 실행 순서, 트랜잭션 경계 | SQL, 파일 형식 |
+| `settlement.infrastructure` | `domain` 인터페이스의 구현, SQL, JSON 형식 | 업무 규칙, Step 구성 |
+| `shared.batch` | 메타 DB 설정, 실행과 복구 | 특정 도메인의 업무 규칙 |
+
+## 의존 방향
+
+```
+settlement.job ──────────────▶ settlement.domain ◀────────────── settlement.infrastructure
+```
+
+1. `domain`은 Java 표준 라이브러리와 `domain`에만 의존합니다.
+2. `job`은 `infrastructure`에 의존하지 않습니다.
+3. `infrastructure`는 `job`에 의존하지 않습니다.
+4. 도메인끼리는 의존하지 않습니다. `shared`는 예외입니다.
+
+`job`은 `infrastructure`의 구현을 직접 참조하지 않습니다. `domain`의 인터페이스나 Spring의 타입으로 주입받아요.
+
+모듈이 하나라서 컴파일러는 패키지 경계를 막지 못합니다. [#3](https://github.com/seokrae-labs/spring-boot-batch-skeleton/issues/3)에서 ArchUnit 테스트로 위 규칙을 검사합니다.
+
+## DB 분리
+
+잡 실행 이력을 담는 메타 DB와 업무 데이터를 담는 업무 DB를 분리합니다.
+
+| 구분 | 메타 DB | 업무 DB |
+|---|---|---|
+| 담는 것 | Spring Batch의 잡 실행 이력 | 거래, 가맹점 계약, 정산 |
+| 설정 | `batch.job-repository.datasource.*` | `spring.datasource.*` |
+| 주입 | `@BatchDataSource`, `@BatchTransactionManager`로만 주입 | 이름 없이 주입하면 업무 DB |
+
+### 분리하는 이유
+
+- 업무 DB에 Spring Batch 테이블을 만들지 않습니다.
+- 업무 DB를 건드리지 않고 잡 이력을 관리할 수 있습니다.
+
+### 구성 규칙
+
+- 메타 DB의 빈에는 `@Bean(defaultCandidate = false)`를 지정합니다. 이름 없는 주입에서 메타 DB를 빼기 위해서입니다.
+- 업무 DB에 접근하는 Step은 업무 DB의 트랜잭션 관리자를 지정합니다. `StepTransactionRules` 테스트가 빠진 Step을 찾습니다.
+- 운영 메타 DB에는 메타 테이블을 미리 만듭니다. `spring.batch.jdbc.initialize-schema`의 기본값은 내장 DB에서만 스키마를 만듭니다.
+
+### 분리의 대가와 대응
+
+두 DB는 한 트랜잭션으로 묶이지 않습니다. 업무 DB를 커밋한 뒤 메타 DB를 커밋하기 전에 프로세스가 종료될 수 있어요. 이때 메타 DB의 진행 위치는 업무 DB의 상태와 다릅니다.
+
+그래서 업무 DB에 쓰는 잡은 다음 방식으로 만듭니다.
+
+1. 대상 범위의 기존 결과를 지웁니다.
+2. 처음부터 다시 씁니다.
+3. 리더의 진행 위치를 저장하지 않습니다(`saveState(false)`).
+
+재시작하면 하루치를 처음부터 다시 계산합니다. 대신 누락과 중복이 생기지 않습니다. 잡의 Step 순서는 [#7](https://github.com/seokrae-labs/spring-boot-batch-skeleton/issues/7)에 있습니다.
+
+## 빌드 단위
+
+Gradle 모듈은 하나입니다. 모든 잡이 실행 jar 하나에 들어갑니다. 도메인이 하나인 시작 단계에는 멀티 모듈의 파일 수가 부담이라서 고르지 않았습니다. 멀티 모듈이 필요하면 [spring-batch-skeleton](https://github.com/seokrae-labs/spring-batch-skeleton)을 사용하세요.
