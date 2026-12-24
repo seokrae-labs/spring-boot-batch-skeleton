@@ -31,6 +31,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 tasks.named('test') {
+    inputs.files(fileTree('docs')).withPathSensitivity(PathSensitivity.RELATIVE)
     useJUnitPlatform()
     testLogging {
         exceptionFormat = 'full'
