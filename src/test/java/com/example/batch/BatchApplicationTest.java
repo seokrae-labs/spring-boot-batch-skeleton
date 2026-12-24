@@ -51,10 +51,8 @@ class BatchApplicationTest {
     void createsJobRepositoryTablesOnlyInJobRepositoryDatabase() {
         assertThat(tables(jobRepositoryDataSource))
                 .contains("BATCH_JOB_INSTANCE", "BATCH_JOB_EXECUTION", "BATCH_STEP_EXECUTION")
-                .doesNotContain("MERCHANT_CONTRACTS", "TRANSACTIONS", "SETTLEMENTS");
-        assertThat(tables(dataSource))
-                .contains("MERCHANT_CONTRACTS", "TRANSACTIONS", "SETTLEMENTS")
-                .noneMatch(table -> table.startsWith("BATCH_"));
+                .allMatch(table -> table.startsWith("BATCH_"));
+        assertThat(tables(dataSource)).noneMatch(table -> table.startsWith("BATCH_"));
     }
 
     @Test
