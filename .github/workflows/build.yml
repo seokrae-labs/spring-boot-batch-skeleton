@@ -19,3 +19,4 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew build --warning-mode=fail
+      - run: scripts/smoke-test.sh

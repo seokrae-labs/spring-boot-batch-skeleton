@@ -17,6 +17,7 @@ Spring Boot 4 + Spring Batch 6 single-module batch template with domain packages
 | `README.md` | 이 절과 `settlementJob` 실행 절 |
 | `build.gradle`, `gradle/libs.versions.toml` | `jackson-databind` 의존성. 지금은 정산리포트만 씁니다 |
 | `.gitignore` | `/reports/` |
+| `scripts/smoke-test.sh` | 공통 스크립트지만 `settlementJob`과 정산 파라미터로 검사합니다 |
 
 설정 값 `settlement.*`는 `application.yml`에 없습니다. 기본값이 코드에 있습니다.
 
@@ -30,9 +31,29 @@ Spring Boot 4 + Spring Batch 6 single-module batch template with domain packages
 |---|---|
 | `./gradlew build` | 컴파일, 테스트, 실행 jar 생성 |
 | `./gradlew test` | 테스트만 실행 |
-| `./gradlew bootRun` | 잡 실행. 아래처럼 파라미터를 함께 줍니다 |
+| `./gradlew bootRun` | 잡 실행. 아래처럼 잡 이름과 파라미터를 함께 줍니다 |
+| `scripts/smoke-test.sh` | 빌드한 jar를 실행해 종료 코드를 검사합니다. `./gradlew build` 뒤에 실행합니다. bash가 필요해요 |
 
 제거 예정 API를 쓰거나 다른 컴파일 경고가 있으면 컴파일이 실패합니다. 의존성 버전은 `gradle/libs.versions.toml`에서 관리합니다.
+
+## 잡 이름
+
+`spring.batch.job.name`은 필수입니다. 잡이 하나뿐이어도 이름을 써야 합니다. 이름이 없으면 잡을 실행하지 않고 종료 코드 1로 끝나요.
+
+`spring.batch.job.enabled=false`이면 잡을 실행하지 않으므로 이름도 검사하지 않습니다.
+
+## 종료 코드
+
+| 종료 코드 | 상황 |
+|---|---|
+| `0` | 잡이 `COMPLETED` |
+| `1` | 시작 오류. 잡 이름 없음, 없는 잡 이름, 필수 파라미터 누락, 이미 완료한 실행, DB 접속 실패 같은 예외 |
+| `4` | 잡이 `STOPPED` |
+| `5` | 잡이 `FAILED` |
+
+- `4`와 `5`는 Spring Boot의 `JobExecutionExitCodeGenerator`가 `BatchStatus`의 순번으로 정합니다.
+- `1`의 원인은 로그의 예외 메시지로 구분합니다.
+- `0`, `1`, `5`는 `scripts/smoke-test.sh`가 실제 jar로 검사합니다.
 
 ## settlementJob 실행
 
