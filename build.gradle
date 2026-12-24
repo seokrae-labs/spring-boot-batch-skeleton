@@ -1,0 +1,33 @@
+plugins {
+    id 'java'
+    alias(libs.plugins.spring.boot)
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(libs.versions.java.get())
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
+
+    implementation libs.spring.boot.starter.batch.jdbc
+    runtimeOnly libs.h2
+
+    testImplementation libs.spring.boot.starter.batch.jdbc.test
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.addAll(['-parameters', '-Xlint:removal', '-Werror'])
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
