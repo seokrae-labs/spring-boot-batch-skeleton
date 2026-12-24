@@ -103,7 +103,7 @@ rm -rf reports data
 - `jackson-databind`는 정산리포트만 씁니다. 새 도메인이 JSON을 쓰면 남깁니다.
 - `rm -rf reports data`는 정산을 실행해 만든 로컬 리포트와 로컬 DB를 지웁니다.
 - 설정 값 `settlement.*`는 `application.yml`에 없습니다. 고칠 곳이 없어요.
-- `BatchApplication`, `shared`, `BatchApplicationTest`, `ArchitectureTest`는 정산을 참조하지 않습니다.
+- `BatchApplication`, `shared`, `BatchApplicationTest`, `ArchitectureTest`, `DomainCatalogTest`는 정산을 참조하지 않습니다.
 - `scripts/smoke-test.sh`는 정산 잡을 실행합니다. 잡을 추가한 뒤 [스모크 테스트를 바꿔야](#스모크-테스트-바꾸기) CI가 통과합니다.
 
 ### 5. 도메인 추가하기
@@ -124,6 +124,48 @@ rm -rf reports data
 - 새 잡에는 재시작 테스트를 `<도메인>.job`에 둡니다.
 - 도메인의 클래스는 위 표의 세 패키지나 그 하위 패키지에 둡니다. 다른 패키지에 두면 검사가 실패합니다.
 - 클래스 이름과 빈 이름은 모든 도메인에서 겹치지 않게 짓습니다.
+- `domain` 패키지의 타입은 모두 `docs/<도메인>.md`의 `## 모델` 표에 적습니다. 표와 코드가 다르면 `DomainCatalogTest`가 실패합니다.
+
+먼저 도메인의 카탈로그를 씁니다. 업무 담당자와 용어, 규칙, 경계를 맞춘 뒤 그 이름으로 코드를 만듭니다.
+
+**새 파일** `docs/point.md`
+
+```markdown
+# 포인트 도메인
+
+주문일 하루의 주문마다 적립 포인트를 계산해 저장합니다.
+
+## 용어
+
+| 용어 | 코드 이름 | 뜻 |
+|---|---|---|
+| 주문 | `Order` | 포인트를 적립할 구매 한 건 |
+| 주문일 | `orderDate` | 적립의 기준 날짜 |
+| 포인트 | `Point` | 주문 한 건의 적립 결과 |
+
+## 모델
+
+| 타입 | 역할 | 설명 |
+|---|---|---|
+| `Point` | 애그리거트 | 식별자는 `orderId`. 주문으로만 만든다 |
+| `Order` | 입력 | 적립할 주문 |
+| `PointRepository` | 저장소 인터페이스 | 주문을 세고, 포인트를 저장하고 지운다 |
+
+## 규칙
+
+| 규칙 | 지키는 곳 |
+|---|---|
+| 포인트는 주문 금액을 100으로 나누고 나머지를 버린 값이다 | `Point.of` |
+| 주문 한 건의 포인트는 하나다 | `order_points` 테이블의 기본 키 |
+| 주문이 없는 주문일은 적립하지 않고 기존 포인트를 남긴다 | `verifyOrdersStep` |
+
+## 경계
+
+| 데이터 | 포인트가 하는 일 |
+|---|---|
+| `orders` 테이블 | 읽기만 한다 |
+| `order_points` 테이블 | 주문일 단위로 지우고 다시 쓴다 |
+```
 
 **새 파일** `src/main/java/com/example/batch/point/domain/Order.java`
 

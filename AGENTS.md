@@ -19,6 +19,15 @@
 - `job`은 `infrastructure`의 구현을 `domain` 인터페이스나 Spring 타입으로 주입받습니다.
 - 검사를 피하려고 import 대신 전체 이름을 쓰지 않습니다.
 
+## 도메인 카탈로그
+
+도메인의 용어, 모델, 규칙, 경계는 `docs/<도메인>.md`에 있습니다. [docs/settlement.md](docs/settlement.md)가 예시입니다.
+
+- 도메인 코드를 고치기 전에 카탈로그를 읽습니다. 타입, 필드, 메서드의 이름은 용어 표의 코드 이름을 따릅니다.
+- `domain` 패키지의 타입을 추가하거나, 지우거나, 이름을 바꾸면 `## 모델` 표도 바꿉니다. 다르면 `DomainCatalogTest`가 실패합니다.
+- 용어의 뜻, 규칙, 읽고 쓰는 데이터가 바뀌면 카탈로그의 그 절도 바꿉니다. 이 내용은 검사가 찾지 못합니다.
+- 용어의 뜻이나 업무 규칙을 추측해서 적지 않습니다. 사람에게 묻습니다.
+
 ## DB 분리
 
 메타 DB에는 잡 실행 이력을, 업무 DB에는 업무 데이터를 저장합니다.
@@ -65,4 +74,4 @@
 - 패키지 규칙을 바꾸면 `ArchitectureTest`, `check-imports.sh`, `docs/architecture.md`를 함께 바꿉니다.
 - 검사를 바꾸면 `scripts/test-hooks.sh`를 실행합니다.
 
-검사를 정하는 파일은 `scripts/`, `.claude/`, `.github/workflows/`, `AGENTS.md`, `CLAUDE.md`, `build.gradle`, `settings.gradle`, `.gitattributes`, `ArchitectureTest`, `BatchApplicationTest`, `StepTransactionRules`, `StepTransactionRulesTest`, 그리고 `src/test/java`의 `job` 패키지입니다. `BatchApplicationTest`에는 `StepTransactionRules`의 예외 목록이, `job` 패키지에는 재시작 테스트가 있습니다. 실패하는 검사를 통과시키려고 이 파일을 고치지 않습니다. 올바른 변경을 규칙이 막으면, 멈추고 관리자에게 묻습니다. CI는 이 파일을 바꾸는 PR에 경고를 남깁니다.
+검사를 정하는 파일은 `scripts/`, `.claude/`, `.github/workflows/`, `AGENTS.md`, `CLAUDE.md`, `build.gradle`, `settings.gradle`, `.gitattributes`, `ArchitectureTest`, `BatchApplicationTest`, `DomainCatalogTest`, `StepTransactionRules`, `StepTransactionRulesTest`, 그리고 `src/test/java`의 `job` 패키지입니다. `BatchApplicationTest`에는 `StepTransactionRules`의 예외 목록이, `job` 패키지에는 재시작 테스트가 있습니다. 실패하는 검사를 통과시키려고 이 파일을 고치지 않습니다. 올바른 변경을 규칙이 막으면, 멈추고 관리자에게 묻습니다. CI는 이 파일을 바꾸는 PR에 경고를 남깁니다.
