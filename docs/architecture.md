@@ -84,6 +84,20 @@ settlement.job ──────────────▶ settlement.domain �
 
 모든 Step에 `allowStartIfComplete(true)`를 지정합니다. Spring Batch는 재시작할 때 완료한 Step을 건너뛰어요. 삭제만 다시 실행하고 저장을 건너뛰면 정산이 비게 됩니다. `SettlementJobTest`가 빠진 Step을 찾습니다.
 
+## 로그
+
+잡이 실행되는 동안의 로그에는 `[잡 이름 실행 ID]`가 붙습니다. 값이 없는 로그에는 `[- -]`가 붙어요.
+
+- `shared.batch`가 `AbstractJob`을 상속한 모든 잡 빈에 `MdcJobListener`를 등록합니다. 잡 코드에는 등록이 드러나지 않습니다.
+- 리스너는 잡이 시작할 때 MDC(로그에 붙일 값을 스레드별로 담는 곳)에 값을 넣고, 잡이 끝나면 지웁니다.
+- 출력 모양은 `application.yml`의 `logging.pattern.level`이 정합니다.
+
+다음 로그에는 값이 붙지 않습니다.
+
+- 잡 실행 전후의 로그. Spring Batch의 `launched`, `completed` 로그가 여기에 속합니다.
+- 다른 스레드의 로그.
+- `JobStep`으로 안쪽 잡을 실행한 뒤의 바깥 잡 로그. 안쪽 잡이 끝날 때 값을 지웁니다.
+
 ## 빌드 단위
 
 Gradle 모듈은 하나입니다. 모든 잡이 실행 jar 하나에 들어갑니다. 도메인이 하나인 시작 단계에는 멀티 모듈의 파일 수가 부담이라서 고르지 않았습니다. 멀티 모듈이 필요하면 [spring-batch-skeleton](https://github.com/seokrae-labs/spring-batch-skeleton)을 사용하세요.

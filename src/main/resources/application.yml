@@ -10,6 +10,10 @@ spring:
     jdbc:
       initialize-schema: always
 
+logging:
+  pattern:
+    level: "%5p [%X{jobName:--} %X{jobExecutionId:--}]"
+
 batch:
   job-repository:
     datasource:
