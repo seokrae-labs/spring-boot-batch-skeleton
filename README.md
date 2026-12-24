@@ -81,6 +81,8 @@ for source in src/main/java src/test/java; do
 done
 find src -type d -empty -delete
 ./gradlew build
+git add -A
+git commit -m "chore: rename project and package"
 ```
 
 이 명령은 README의 경로와 패키지 이름도 함께 바꿉니다. 검사 스크립트와 `ArchitectureTest`는 `@SpringBootApplication` 클래스의 패키지를 읽으므로 고치지 않아요.
