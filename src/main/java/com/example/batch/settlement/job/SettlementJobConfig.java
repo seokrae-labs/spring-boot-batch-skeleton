@@ -3,10 +3,13 @@ package com.example.batch.settlement.job;
 import com.example.batch.settlement.domain.AmountTotal;
 import com.example.batch.settlement.domain.BusinessCalendar;
 import com.example.batch.settlement.domain.Settlement;
+import com.example.batch.settlement.domain.SettlementReport;
+import com.example.batch.settlement.domain.SettlementReportStore;
 import com.example.batch.settlement.domain.SettlementRepository;
 import com.example.batch.settlement.domain.TransactionRepository;
 import com.example.batch.settlement.domain.TransactionWithContract;
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
@@ -35,13 +38,15 @@ class SettlementJobConfig {
             Step verifyTransactionsStep,
             Step clearSettlementsStep,
             Step settleTransactionsStep,
-            Step verifySettlementsStep) {
+            Step verifySettlementsStep,
+            Step exportReportStep) {
         return new JobBuilder("settlementJob", jobRepository)
                 .validator(new DefaultJobParametersValidator(new String[] {SOLD_DATE}, new String[0]))
                 .start(verifyTransactionsStep)
                 .next(clearSettlementsStep)
                 .next(settleTransactionsStep)
                 .next(verifySettlementsStep)
+                .next(exportReportStep)
                 .build();
     }
 
@@ -88,6 +93,14 @@ class SettlementJobConfig {
     }
 
     @Bean
+    Step exportReportStep(
+            JobRepository jobRepository,
+            PlatformTransactionManager transactionManager,
+            Tasklet exportReportTasklet) {
+        return taskletStep("exportReportStep", jobRepository, transactionManager, exportReportTasklet);
+    }
+
+    @Bean
     @StepScope
     Tasklet verifyTransactionsTasklet(
             TransactionRepository transactionRepository,
@@ -125,6 +138,22 @@ class SettlementJobConfig {
                         + ", 거래 " + transactions.count() + "건 " + transactions.amount()
                         + "원, 정산 " + settlements.count() + "건 " + settlements.amount() + "원");
             }
+            return RepeatStatus.FINISHED;
+        };
+    }
+
+    @Bean
+    @StepScope
+    Tasklet exportReportTasklet(
+            SettlementRepository settlementRepository,
+            SettlementReportStore reportStore,
+            @Value("#{jobParameters['soldDate']}") LocalDate soldDate) {
+        return (contribution, chunkContext) -> {
+            List<String> merchantIds = settlementRepository.merchantIdsBySoldDate(soldDate);
+            reportStore.replace(soldDate, merchantIds.stream()
+                    .map(merchantId -> SettlementReport.of(
+                            merchantId, soldDate, settlementRepository.linesOf(merchantId, soldDate))));
+            contribution.incrementWriteCount(merchantIds.size());
             return RepeatStatus.FINISHED;
         };
     }

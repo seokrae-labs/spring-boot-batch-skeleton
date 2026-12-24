@@ -10,4 +10,8 @@ public interface SettlementRepository {
     int deleteBySoldDate(LocalDate soldDate);
 
     AmountTotal totalBySoldDate(LocalDate soldDate);
+
+    List<String> merchantIdsBySoldDate(LocalDate soldDate);
+
+    List<SettlementLine> linesOf(String merchantId, LocalDate soldDate);
 }

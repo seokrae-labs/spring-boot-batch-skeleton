@@ -6,14 +6,19 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doAnswer;
 
 import com.example.batch.settlement.domain.SettlementRepository;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mockito;
@@ -30,7 +35,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.batch.jdbc.autoconfigure.BatchDataSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.util.FileSystemUtils;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(properties = {
     "spring.datasource.url=jdbc:h2:mem:settlement-job",
@@ -56,8 +66,17 @@ class SettlementJobTest {
     @MockitoSpyBean
     private SettlementRepository settlementRepository;
 
+    @TempDir
+    static Path reportDir;
+
+    @DynamicPropertySource
+    static void reportDirectory(DynamicPropertyRegistry registry) {
+        registry.add("settlement.report-dir", () -> reportDir.toString());
+    }
+
     @BeforeEach
-    void prepareData() {
+    void prepareData() throws IOException {
+        FileSystemUtils.deleteRecursively(reportDir.resolve("2026-04-01"));
         jdbcClient.sql("delete from settlements").update();
         jdbcClient.sql("delete from transactions").update();
         jdbcClient.sql("delete from merchant_contracts").update();
@@ -76,7 +95,7 @@ class SettlementJobTest {
         assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
         assertThat(stepNames(execution)).containsExactly(
                 "verifyTransactionsStep", "clearSettlementsStep",
-                "settleTransactionsStep", "verifySettlementsStep");
+                "settleTransactionsStep", "verifySettlementsStep", "exportReportStep");
         assertThat(settledIds()).containsExactly("T001", "T002", "T003", "T004", "T005");
         assertThat(jdbcClient.sql("select distinct payout_date from settlements").query(LocalDate.class).list())
                 .containsExactly(LocalDate.parse("2026-04-06"));
@@ -116,6 +135,7 @@ class SettlementJobTest {
         assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
         assertThat(execution.getAllFailureExceptions())
                 .anyMatch(e -> e.getMessage().contains("거래 5건 50000원, " + settlementTotal));
+        assertThat(reportDir.resolve("2026-04-01")).doesNotExist();
     }
 
     @Test
@@ -183,6 +203,60 @@ class SettlementJobTest {
     }
 
     @Test
+    void writesReportPerMerchantWhoseTotalEqualsSumOfDetails() throws Exception {
+        merchant("M002", "0.025");
+        transaction("C001", "M001", "CANCEL", -10000, "2026-04-01T15:00:00+09:00");
+        transaction("U001", "M002", "APPROVAL", 40000, "2026-04-01T16:00:00+09:00");
+
+        JobExecution execution = run(parameters());
+
+        assertThat(reportFiles()).containsExactly("M001.json", "M002.json");
+        assertThat(recordedWriteCount(execution, "exportReportStep")).isEqualTo(2);
+        for (String file : reportFiles()) {
+            JsonNode report = readReport(file);
+            for (String field : List.of("amount", "fee", "vat", "payoutAmount")) {
+                assertThat(report.at("/summary/total/" + field).asLong())
+                        .as("%s summary.total.%s", file, field)
+                        .isEqualTo(report.get("details").valueStream()
+                                .mapToLong(detail -> detail.get(field).asLong())
+                                .sum());
+            }
+            assertThat(report.at("/summary/total/count").asInt()).isEqualTo(report.get("details").size());
+        }
+        assertThat(readReport("M001.json").at("/summary/total/amount").asLong()).isEqualTo(40000);
+        assertThat(readReport("M002.json").at("/summary/total/payoutAmount").asLong()).isEqualTo(38900);
+    }
+
+    @Test
+    void replacesReportsOfSoldDateWhenSettlingAgain() throws Exception {
+        merchant("M002", "0.025");
+        transaction("U001", "M002", "APPROVAL", 40000, "2026-04-01T16:00:00+09:00");
+        run(parameters());
+        jdbcClient.sql("delete from transactions where transaction_id in ('U001', 'T005')").update();
+
+        run(parameters());
+
+        assertThat(reportFiles()).containsExactly("M001.json");
+        assertThat(readReport("M001.json").at("/summary/total/count").asInt()).isEqualTo(4);
+    }
+
+    @Test
+    void restartsAfterExportFailed() throws Exception {
+        merchant("M.2", "0.025");
+        transaction("U001", "M.2", "APPROVAL", 40000, "2026-04-01T16:00:00+09:00");
+        JobParameters parameters = parameters();
+        JobExecution failed = run(parameters);
+        assertThat(step(failed, "exportReportStep").getStatus()).isEqualTo(BatchStatus.FAILED);
+        assertThat(reportDir.resolve("2026-04-01")).doesNotExist();
+        jdbcClient.sql("delete from transactions where transaction_id = 'U001'").update();
+
+        JobExecution restarted = run(parameters);
+
+        assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(reportFiles()).containsExactly("M001.json");
+    }
+
+    @Test
     void everyStepRunsAgainOnRestart() {
         ListableStepLocator steps = (ListableStepLocator) settlementJob;
 
@@ -212,10 +286,31 @@ class SettlementJobTest {
         }).when(settlementRepository).saveAll(anyList());
     }
 
-    private void transaction(String transactionId, String transactedAt) {
-        jdbcClient.sql("insert into transactions values (?, 'M001', 'APPROVAL', 10000, ?)")
-                .params(transactionId, OffsetDateTime.parse(transactedAt))
+    private void merchant(String merchantId, String feeRate) {
+        jdbcClient.sql("insert into merchant_contracts values (?, ?, 2)")
+                .params(merchantId, new BigDecimal(feeRate))
                 .update();
+    }
+
+    private void transaction(String transactionId, String transactedAt) {
+        transaction(transactionId, "M001", "APPROVAL", 10000, transactedAt);
+    }
+
+    private void transaction(
+            String transactionId, String merchantId, String type, long amount, String transactedAt) {
+        jdbcClient.sql("insert into transactions values (?, ?, ?, ?, ?)")
+                .params(transactionId, merchantId, type, amount, OffsetDateTime.parse(transactedAt))
+                .update();
+    }
+
+    private static List<String> reportFiles() throws IOException {
+        try (Stream<Path> files = Files.list(reportDir.resolve("2026-04-01"))) {
+            return files.map(file -> file.getFileName().toString()).sorted().toList();
+        }
+    }
+
+    private static JsonNode readReport(String file) {
+        return JsonMapper.shared().readTree(reportDir.resolve("2026-04-01").resolve(file));
     }
 
     private void conflictingSettlement(String transactionId) {

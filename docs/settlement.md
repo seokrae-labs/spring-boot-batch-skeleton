@@ -52,7 +52,32 @@
 
 ## 정산리포트
 
-정산리포트는 JSON 파일입니다. 가맹점과 매출일마다 하나를 만들어요. 요약(`summary`)과 거래별 상세(`details`)를 담습니다. 정산 테이블이 원본이고 JSON은 출력물입니다. 필드와 예시는 [#8](https://github.com/seokrae-labs/spring-boot-batch-skeleton/issues/8)에 있습니다.
+정산리포트는 JSON 파일입니다. 가맹점과 매출일마다 하나를 만들어요. 요약(`summary`)과 거래별 상세(`details`)를 담습니다. 정산 테이블이 원본이고 JSON은 출력물입니다.
+
+| 필드 | 값 |
+|---|---|
+| `merchantId`, `soldDate`, `payoutDate` | 가맹점 ID, 매출일, 지급일 |
+| `currency` | `KRW` |
+| `summary.approval`, `summary.cancel`, `summary.total` | 승인, 취소, 합계의 `count`, `amount`, `fee`, `vat`, `payoutAmount` |
+| `details[]` | `transactionId`, `type`, `transactedAt`, `amount`, `feeRate`, `fee`, `vat`, `payoutAmount`. 거래 시각 순서입니다 |
+
+- 금액은 원 단위 정수입니다.
+- 수수료율은 문자열입니다. 예: `"0.03"`
+- 날짜와 시각은 ISO 8601 형식입니다. 거래 시각은 한국 시간(`+09:00`)입니다.
+- 예시는 [#8](https://github.com/seokrae-labs/spring-boot-batch-skeleton/issues/8)에 있습니다.
+
+### 파일을 쓰는 방식
+
+파일 경로는 `<settlement.report-dir>/<매출일>/<가맹점 ID>.json`입니다.
+
+1. 임시 폴더 `.<매출일>.tmp`에 파일을 모두 씁니다.
+2. 모두 성공하면 임시 폴더를 매출일 폴더로 바꿉니다.
+
+- 쓰다가 실패하면 매출일 폴더는 바뀌지 않습니다.
+- 다시 실행하면 매출일 폴더를 통째로 바꿉니다. 이번 결과에 없는 가맹점의 파일은 남지 않아요.
+- 다시 실행하다 실패하면, 이전에 성공한 실행의 파일이 남습니다. 이때 파일은 정산 테이블과 다를 수 있습니다.
+- 폴더를 바꾸는 두 번의 이름 변경 사이에 프로세스가 종료되면 매출일 폴더가 없을 수 있습니다. 잡을 다시 실행하면 생깁니다.
+- 가맹점 ID는 영문자, 숫자, `_`, `-`만 쓸 수 있습니다. 파일 이름으로 쓰기 때문입니다.
 
 ## 범위
 

@@ -17,6 +17,7 @@ dependencies {
     implementation platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES)
 
     implementation libs.spring.boot.starter.batch.jdbc
+    implementation libs.jackson.databind
     runtimeOnly libs.h2
 
     testImplementation libs.spring.boot.starter.batch.jdbc.test

@@ -1,6 +1,25 @@
 # spring-boot-batch-skeleton
 Spring Boot 4 + Spring Batch 6 single-module batch template with domain packages and separated job repository and business databases
 
+## 예시 도메인: 정산
+
+정산은 이 템플릿의 구조를 보여 주는 **예시 도메인**입니다. 새 프로젝트는 정산을 지우고 자기 도메인을 넣습니다. `BatchApplication`과 `shared` 패키지는 정산을 참조하지 않아요.
+
+정산에 속한 파일은 다음 위치에 있습니다.
+
+| 위치 | 내용 |
+|---|---|
+| `src/main/java/com/example/batch/settlement/` | 도메인, 잡, DB와 JSON 구현 |
+| `src/main/resources/schema.sql`, `data.sql` | 업무 테이블과 예시 데이터. 지금은 전부 정산의 것입니다 |
+| `src/test/java/com/example/batch/settlement/` | 정산 테스트 |
+| `src/test/java/com/example/batch/BatchApplicationTest.java` | 공통 테스트지만 정산의 테이블 이름을 확인합니다 |
+| `docs/settlement.md`, `docs/architecture.md` | 정산 정의. 아키텍처 문서는 정산을 예로 듭니다 |
+| `README.md` | 이 절과 `settlementJob` 실행 절 |
+| `build.gradle`, `gradle/libs.versions.toml` | `jackson-databind` 의존성. 지금은 정산리포트만 씁니다 |
+| `.gitignore` | `/reports/` |
+
+설정 값 `settlement.*`는 `application.yml`에 없습니다. 기본값이 코드에 있습니다.
+
 ## 요구 사항
 
 - JDK 25. Gradle은 설치하지 않아도 됩니다. 저장소의 Gradle Wrapper를 사용합니다.
@@ -30,6 +49,16 @@ Gradle로 바로 실행할 수도 있습니다.
 ./gradlew bootRun --args='--spring.batch.job.name=settlementJob soldDate=2026-04-01'
 ```
 
+실행이 끝나면 가맹점마다 정산리포트 JSON 파일이 생깁니다.
+
+```
+reports/2026-04-01/M001.json
+reports/2026-04-01/M002.json
+```
+
+- 필드와 쓰는 방식은 [docs/settlement.md](docs/settlement.md#정산리포트)에 있습니다.
+- `reports/<매출일>` 폴더는 잡이 통째로 바꿉니다. 이 폴더에 다른 파일을 두지 않습니다.
+
 | 상황 | 실행 방법 |
 |---|---|
 | 실패한 실행의 재시작 | 같은 파라미터로 다시 실행합니다. 하루치를 처음부터 다시 정산합니다 |
@@ -41,6 +70,7 @@ Gradle로 바로 실행할 수도 있습니다.
 |---|---|---|
 | `settlement.chunk-size` | `100` | 한 트랜잭션에서 정산하는 거래 수 |
 | `settlement.holidays` | 없음 | 지급일 계산에서 뺄 휴일. 예: `2026-05-05,2026-05-25` |
+| `settlement.report-dir` | `reports` | 정산리포트를 쓰는 폴더. 상대 경로는 실행한 폴더가 기준입니다 |
 
 ## 데이터베이스
 
