@@ -36,7 +36,7 @@ settlement.job ──────────────▶ settlement.domain �
 
 `job`은 `infrastructure`의 구현을 직접 참조하지 않습니다. `domain`의 인터페이스나 Spring의 타입으로 주입받아요.
 
-모듈이 하나라서 컴파일러는 패키지 경계를 막지 못합니다. [#3](https://github.com/seokrae-labs/spring-boot-batch-skeleton/issues/3)에서 ArchUnit 테스트로 위 규칙을 검사합니다.
+모듈이 하나라서 컴파일러는 패키지 경계를 막지 못합니다. 대신 ArchUnit 테스트인 `ArchitectureTest`가 위 규칙을 검사합니다.
 
 ## DB 분리
 

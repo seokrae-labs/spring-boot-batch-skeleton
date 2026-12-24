@@ -20,6 +20,7 @@ dependencies {
     runtimeOnly libs.h2
 
     testImplementation libs.spring.boot.starter.batch.jdbc.test
+    testImplementation libs.archunit.junit6
     testRuntimeOnly libs.junit.platform.launcher
 }
 
