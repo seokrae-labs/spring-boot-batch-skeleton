@@ -45,3 +45,39 @@ expect_exit 1 "JobInstanceAlreadyCompleteException" "rejects a completed executi
   "$job" soldDate=2026-04-01
 expect_exit 5 "status: [FAILED]" "reports a failed job" \
   "$job" soldDate=2026-01-01
+
+failed_id=$(sed -n 's/.*\[settlementJob \([0-9][0-9]*\)\].*/\1/p' output.log | head -1)
+if [ -z "$failed_id" ]; then
+  echo "FAIL the log of the failed job does not show its execution id" >&2
+  tail -40 output.log >&2
+  exit 1
+fi
+
+expect_exit 1 "No job execution with id 999999" "rejects recovering an unknown execution" \
+  recover 999999
+expect_exit 1 "No job execution with id 999999" "rejects restarting an unknown execution" \
+  restart 999999
+expect_exit 1 "status is FAILED" "rejects recovering a finished execution" \
+  recover "$failed_id"
+expect_exit 5 "status: [FAILED]" "restarts a failed execution" \
+  restart "$failed_id"
+
+stuck_id=$(sed -n 's/.*\[settlementJob \([0-9][0-9]*\)\].*/\1/p' output.log | head -1)
+unzip -oqj "$jar" 'BOOT-INF/lib/h2-*.jar' -d h2
+run_sql() {
+  "$java_cmd" -cp "h2/*" org.h2.tools.Shell -url "jdbc:h2:file:./data/$1" -user sa -password "" -sql "$2" > /dev/null
+}
+run_sql job-repository "
+  update batch_job_execution set status = 'STARTED', end_time = null where job_execution_id = $stuck_id;
+  update batch_step_execution set status = 'STARTED', end_time = null
+  where job_execution_id = $stuck_id and status = 'FAILED'"
+
+expect_exit 1 "JobExecutionAlreadyRunningException" "rejects a start while the execution is left STARTED" \
+  "$job" soldDate=2026-01-01
+expect_exit 0 "STARTED -> FAILED" "recovers a stuck execution" \
+  recover "$stuck_id"
+run_sql business "
+  insert into transactions
+  values ('SMOKE', 'M001', 'APPROVAL', 10000, timestamp with time zone '2026-01-01 10:00:00+09:00')"
+expect_exit 0 "status: [COMPLETED]" "restarts the recovered execution" \
+  restart "$stuck_id"
