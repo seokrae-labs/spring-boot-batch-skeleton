@@ -1,6 +1,6 @@
 # 아키텍처
 
-이 문서는 템플릿의 목표 구조입니다. 코드는 [#2](https://github.com/seokrae-labs/spring-boot-batch-skeleton/issues/2)부터 [#8](https://github.com/seokrae-labs/spring-boot-batch-skeleton/issues/8)까지의 이슈에서 만듭니다. 용어와 계산 규칙은 [settlement.md](settlement.md)에 있어요.
+이 문서는 템플릿의 구조와 그렇게 정한 이유를 설명합니다. 용어와 계산 규칙은 [settlement.md](settlement.md)에 있어요.
 
 ## 패키지 구조
 
@@ -67,7 +67,12 @@ settlement.job ──────────────▶ settlement.domain �
 
 ### 분리의 대가와 대응
 
-두 DB는 한 트랜잭션으로 묶이지 않습니다. 업무 DB를 커밋한 뒤 메타 DB를 커밋하기 전에 프로세스가 종료될 수 있어요. 이때 메타 DB의 진행 위치는 업무 DB의 상태와 다릅니다.
+두 DB는 한 트랜잭션으로 묶이지 않습니다. 두 커밋 사이에 프로세스가 종료되면, 메타 DB의 기록은 업무 DB의 상태와 다릅니다. 커밋 순서는 시점마다 달라요.
+
+| 시점 | 먼저 커밋하는 DB | 두 커밋 사이에 종료되면 |
+|---|---|---|
+| 청크를 처리하는 도중 | 메타 DB | 진행 위치가 업무 DB보다 앞섭니다. 저장한 위치에서 이어 쓰면 청크 하나가 빠집니다 |
+| Step이 끝날 때 | 업무 DB | 업무 데이터는 다 썼지만 Step은 완료로 남지 않습니다. 지우지 않고 Step을 다시 실행하면 데이터가 중복되거나, 기본 키 위반으로 실패합니다 |
 
 그래서 업무 DB에 쓰는 잡은 다음 방식으로 만듭니다.
 
