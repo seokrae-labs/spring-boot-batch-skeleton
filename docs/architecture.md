@@ -87,7 +87,7 @@ settlement.job ──────────────▶ settlement.domain �
 | 4 | `verifySettlementsStep` | 거래와 정산의 건수, 거래 금액 합이 다르면 실패합니다 |
 | 5 | `exportReportStep` | 정산 테이블을 읽어 가맹점별 JSON 리포트를 씁니다. 쓴 파일 수는 `WRITE_COUNT`에 남깁니다 |
 
-모든 Step에 `allowStartIfComplete(true)`를 지정합니다. Spring Batch는 재시작할 때 완료한 Step을 건너뛰어요. 삭제만 다시 실행하고 저장을 건너뛰면 정산이 비게 됩니다. `SettlementJobTest`가 빠진 Step을 찾습니다.
+모든 Step에 `allowStartIfComplete(true)`를 지정합니다. Spring Batch는 재시작할 때 완료한 Step을 건너뛰어요. 삭제만 다시 실행하고 저장을 건너뛰면 정산이 비게 됩니다. `JobRules` 테스트가 모든 잡에서 빠진 Step을 찾습니다.
 
 ### 리더의 메모리
 
