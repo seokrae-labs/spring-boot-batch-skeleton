@@ -124,6 +124,7 @@ rm -rf reports data
 - 다시 실행하면 대상 범위의 결과를 지우고 처음부터 씁니다. 지우기 전에 입력을 검증합니다.
 - 잡에 `OverlappingRunGuard`를 등록하고, 대상 범위를 정하는 파라미터를 넘깁니다.
 - 리더는 `fetchSize`를 지정합니다. PostgreSQL 드라이버는 이 값이 없으면 조회 결과를 모두 메모리에 올립니다.
+- 저장소 인터페이스가 하루치 전체를 `List`로 돌려주지 않게 합니다. 건수가 많으면 메모리가 부족해집니다.
 - 리더는 `saveState(false)`, 모든 Step은 `allowStartIfComplete(true)`를 지정합니다.
 - 새 잡에는 재시작 테스트를 `<도메인>.job`에 둡니다.
 - 도메인의 클래스는 위 표의 세 패키지나 그 하위 패키지에 둡니다. 다른 패키지에 두면 검사가 실패합니다.
@@ -538,7 +539,7 @@ scripts/smoke-test.sh
 
 - `README.md`를 자기 프로젝트 설명으로 바꿉니다. 정산을 지웠으면 `settlementJob` 절과 정산 언급을 지웁니다.
 - `docs/architecture.md`의 패키지 구조, DB 표, Step 표를 새 도메인으로 바꿉니다. 정산을 지웠으면 `settlement.md` 링크도 지웁니다.
-- `AGENTS.md`의 `settlement` 예시와 `SettlementJobTest`를 새 도메인의 이름으로 바꿉니다.
+- `AGENTS.md`의 `settlement` 예시와 `SettlementJobTest`를 새 도메인의 이름으로 바꿉니다. 정산을 지웠으면 `SettlementJobPostgresqlTest` 언급과 메모리 규칙의 `SettlementRepository.linesOf` 예외도 지웁니다.
 
 ## 빌드와 테스트
 
@@ -612,6 +613,23 @@ reports/2026-04-01/M002.json
 | `settlement.chunk-size` | `100` | 한 트랜잭션에서 정산하는 거래 수 |
 | `settlement.holidays` | 없음 | 지급일 계산에서 뺄 휴일. 예: `2026-05-05,2026-05-25` |
 | `settlement.report-dir` | `reports` | 정산리포트를 쓰는 폴더. 상대 경로는 실행한 폴더가 기준입니다 |
+
+### 큰 가맹점과 힙 크기
+
+`exportReportStep`은 가맹점 하나의 하루치 정산을 모두 메모리에 올려 리포트를 씁니다. 필요한 힙은 하루 거래가 가장 많은 가맹점이 정합니다. 아래는 가맹점 하나로 잰 값입니다(PostgreSQL 17, 2026-12-25).
+
+| 가맹점 하나의 하루 거래 | 힙 256MB | 힙 512MB |
+|---|---|---|
+| 300,000건 | 성공 | 재지 않음 |
+| 700,000건 | `OutOfMemoryError`로 실패 | 성공 |
+
+힙이 부족하면 잡이 `exportReportStep`에서 실패합니다. 정산은 이미 저장했고, 이전 리포트도 그대로 남아요. 힙을 늘려 같은 파라미터로 다시 실행합니다.
+
+```bash
+java -Xmx512m -jar build/libs/spring-boot-batch-skeleton.jar --spring.batch.job.name=settlementJob soldDate=2026-04-01
+```
+
+힙을 늘려도 부족하면, 상세를 나눠 읽으면서 JSON을 쓰도록 바꿔야 합니다.
 
 ## 로그
 
