@@ -2,7 +2,11 @@ package com.example.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.batch.shared.batch.JobRules;
 import com.example.batch.shared.batch.StepTransactionRules;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
@@ -19,6 +23,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 @SpringBootTest
 class BatchApplicationTest {
+
+    private static final JavaClasses CLASSES = new ClassFileImporter()
+            .withImportOption(new ImportOption.DoNotIncludeTests())
+            .importPackagesOf(BatchApplication.class);
 
     @Autowired
     private DataSource dataSource;
@@ -58,6 +66,21 @@ class BatchApplicationTest {
     @Test
     void everyStepRunsInBusinessTransaction(@Autowired ApplicationContext context) {
         StepTransactionRules.assertStepsUseTransactionManager(context, transactionManager, Set.of());
+    }
+
+    @Test
+    void everyStepRunsAgainOnRestart(@Autowired ApplicationContext context) {
+        JobRules.assertStepsRunAgainOnRestart(context, Set.of());
+    }
+
+    @Test
+    void everyJobRejectsOverlappingRuns() {
+        JobRules.assertJobsRejectOverlappingRuns(CLASSES, Set.of());
+    }
+
+    @Test
+    void everyReaderStartsOverAndFetchesInBatches() {
+        JobRules.assertReadersStartOverAndFetchInBatches(CLASSES, Set.of());
     }
 
     private static String url(DataSource source) {

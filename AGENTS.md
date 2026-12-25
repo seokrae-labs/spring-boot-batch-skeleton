@@ -48,6 +48,9 @@
 - 리더는 `saveState(false)`를 지정합니다.
 - 리더는 `fetchSize`를 지정합니다. 빠뜨리면 PostgreSQL에서 조회 결과를 모두 메모리에 올립니다. H2 테스트는 이 문제를 찾지 못합니다. `SettlementJobPostgresqlTest`가 예시입니다.
 - 모든 Step에 `allowStartIfComplete(true)`를 지정합니다. 빠뜨리면 재시작이 완료한 Step을 건너뜁니다.
+- `JobRules`가 모든 잡에서 `OverlappingRunGuard`, `saveState`, `fetchSize`, `allowStartIfComplete`를 빠뜨린 곳을 찾습니다. `JobBuilder`와 `JdbcCursorItemReaderBuilder`를 쓰는 메서드 안에서 이 설정을 함께 호출합니다.
+- `JobRules`는 잡과 리더에서 호출했는지만 봅니다. `saveState(true)`나 잘못된 대상 파라미터는 찾지 못합니다. `JdbcCursorItemReaderBuilder`를 쓰지 않는 리더도 검사하지 않습니다.
+- `JobRules`의 예외 목록에는 두 가지만 넣습니다. 업무 DB에 쓰지 않는 잡의 것과, 다른 메서드에서 설정을 호출해 규칙을 지킨 것입니다.
 - 새 잡에는 재시작 테스트를 `<도메인>.job`에 둡니다. `SettlementJobTest`가 예시입니다.
 
 ## 메모리 규칙
@@ -83,4 +86,4 @@
 - 패키지 규칙을 바꾸면 `ArchitectureTest`, `check-imports.sh`, `docs/architecture.md`를 함께 바꿉니다.
 - 검사를 바꾸면 `scripts/test-hooks.sh`를 실행합니다.
 
-검사를 정하는 파일은 `scripts/`, `.claude/`, `.github/workflows/`, `AGENTS.md`, `CLAUDE.md`, `build.gradle`, `settings.gradle`, `.gitattributes`, `ArchitectureTest`, `BatchApplicationTest`, `DomainCatalogTest`, `StepTransactionRules`, `StepTransactionRulesTest`, 그리고 `src/test/java`의 `job` 패키지입니다. `BatchApplicationTest`에는 `StepTransactionRules`의 예외 목록이, `job` 패키지에는 재시작 테스트가 있습니다. 실패하는 검사를 통과시키려고 이 파일을 고치지 않습니다. 올바른 변경을 규칙이 막으면, 멈추고 관리자에게 묻습니다. CI는 이 파일을 바꾸는 PR에 경고를 남깁니다.
+검사를 정하는 파일은 `scripts/`, `.claude/`, `.github/workflows/`, `AGENTS.md`, `CLAUDE.md`, `build.gradle`, `settings.gradle`, `.gitattributes`, `ArchitectureTest`, `BatchApplicationTest`, `DomainCatalogTest`, `JobRules`, `JobRulesTest`, `StepTransactionRules`, `StepTransactionRulesTest`, 그리고 `src/test/java`의 `job` 패키지입니다. `BatchApplicationTest`에는 `JobRules`와 `StepTransactionRules`의 예외 목록이, `job` 패키지에는 재시작 테스트가 있습니다. 실패하는 검사를 통과시키려고 이 파일을 고치지 않습니다. 올바른 변경을 규칙이 막으면, 멈추고 관리자에게 묻습니다. CI는 이 파일을 바꾸는 PR에 경고를 남깁니다.

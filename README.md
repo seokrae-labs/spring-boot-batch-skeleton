@@ -126,6 +126,7 @@ rm -rf reports data
 - 리더는 `fetchSize`를 지정합니다. PostgreSQL 드라이버는 이 값이 없으면 조회 결과를 모두 메모리에 올립니다.
 - 저장소 인터페이스가 하루치 전체를 `List`로 돌려주지 않게 합니다. 건수가 많으면 메모리가 부족해집니다.
 - 리더는 `saveState(false)`, 모든 Step은 `allowStartIfComplete(true)`를 지정합니다.
+- `transactionManager`, `OverlappingRunGuard`, `fetchSize`, `saveState`, `allowStartIfComplete`를 빠뜨리면 `BatchApplicationTest`가 실패합니다.
 - 새 잡에는 재시작 테스트를 `<도메인>.job`에 둡니다.
 - 도메인의 클래스는 위 표의 세 패키지나 그 하위 패키지에 둡니다. 다른 패키지에 두면 검사가 실패합니다.
 - 클래스 이름과 빈 이름은 모든 도메인에서 겹치지 않게 짓습니다.

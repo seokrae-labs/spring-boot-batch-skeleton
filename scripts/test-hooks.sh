@@ -230,6 +230,8 @@ echo rules > "$history/AGENTS.md"
 echo rules > "$history/$sample/ArchitectureTest.java"
 echo rules > "$history/$sample/BatchApplicationTest.java"
 echo rules > "$history/$sample/DomainCatalogTest.java"
+mkdir -p "$history/$sample/shared/batch"
+echo rules > "$history/$sample/shared/batch/JobRules.java"
 git_history rm -q "$sample/point/job/PointJobTest.java"
 commit_history guarded
 expect_flags "::warning file=AGENTS.md::" "flag: agent rules"
@@ -237,6 +239,7 @@ expect_flags "::warning file=scripts/old.sh::" "flag: script moved out of script
 expect_flags "::warning file=$sample/ArchitectureTest.java::" "flag: architecture test"
 expect_flags "::warning file=$sample/BatchApplicationTest.java::" "flag: exempt step list"
 expect_flags "::warning file=$sample/DomainCatalogTest.java::" "flag: domain catalog test"
+expect_flags "::warning file=$sample/shared/batch/JobRules.java::" "flag: job rules"
 expect_flags "::warning file=$sample/point/job/PointJobTest.java::" "flag: deleted job test"
 if grep -qF "file=README.md" "$work/output.log"; then
   echo "FAIL flag: README.md must not be flagged" >&2
