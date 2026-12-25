@@ -96,6 +96,8 @@ PostgreSQL 드라이버는 `fetchSize`를 지정하지 않으면 조회 결과�
 - 드라이버가 나눠 읽으려면 읽기 연결의 auto-commit도 꺼져 있어야 합니다. `JdbcCursorItemReaderBuilder`가 기본으로 끕니다.
 - `SettlementJobPostgresqlTest`는 첫 거래를 읽은 뒤 DB 연결을 끊습니다. 남은 거래를 끝까지 읽을 수 있으면, 이미 모두 메모리에 올린 것이므로 실패합니다.
 
+리포트는 나눠 읽지 않습니다. `exportReportStep`은 가맹점마다 하루치 정산을 `List`로 읽어요. 요약과 상세를 `SettlementReport` 하나로 만들어 예시를 단순하게 두기 위해서입니다. 대신 하루 거래가 아주 많은 가맹점이 있으면 힙을 늘려야 합니다. 측정값은 README의 [큰 가맹점과 힙 크기](../README.md#큰-가맹점과-힙-크기)에 있습니다.
+
 ### 같은 범위의 동시 실행
 
 Spring Batch는 파라미터가 모두 같은 실행만 막습니다. `run=2`를 덧붙이면 같은 매출일의 잡 두 개가 함께 지우고 쓸 수 있어요. `OverlappingRunGuard`가 이 실행을 첫 Step 전에 실패시킵니다.

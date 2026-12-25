@@ -50,6 +50,12 @@
 - 모든 Step에 `allowStartIfComplete(true)`를 지정합니다. 빠뜨리면 재시작이 완료한 Step을 건너뜁니다.
 - 새 잡에는 재시작 테스트를 `<도메인>.job`에 둡니다. `SettlementJobTest`가 예시입니다.
 
+## 메모리 규칙
+
+- 건수에 상한이 없는 조회 결과를 `List`로 한꺼번에 읽지 않습니다. 리더와 청크로 나눠 처리하거나, SQL로 집계합니다.
+- `SettlementRepository.linesOf`는 예외입니다. 가맹점 하나의 하루치를 `List`로 읽습니다. 지원하는 거래 수는 README의 [큰 가맹점과 힙 크기](README.md#큰-가맹점과-힙-크기)에 있습니다. 새 코드에서 이 방식을 따라 하지 않습니다.
+- `OutOfMemoryError`가 나면 힙을 늘리기 전에, 어느 Step이 무엇을 모두 읽는지 먼저 확인합니다.
+
 ## 실패했을 때 하면 안 되는 일
 
 - `STARTED`로 남은 실행을 메타 DB를 직접 고쳐서 풀지 않습니다. README의 [강제 종료된 잡 복구](README.md#강제-종료된-잡-복구) 절차를 따라 `recover <실행 ID>`, `restart <실행 ID>`를 씁니다.
